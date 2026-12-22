@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cmentarz Siedliszcze</title>
+<meta name="description" content="Wirtualny cmentarz parafialny w Siedliszczu: wyszukaj grób bliskich, zobacz zdjęcie grobu, zapal znicz i zostaw wspomnienie.">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pl_PL">
+<meta property="og:title" content="Cmentarz parafialny w Siedliszczu – wirtualny cmentarz">
+<meta property="og:description" content="Wyszukaj grób bliskich, zobacz zdjęcie grobu, zapal znicz i zostaw wspomnienie.">
+<meta property="og:image" content="https://bobby6robert.github.io/cmentarz-siedliszcze/orto.jpg">
+<meta property="og:url" content="https://bobby6robert.github.io/cmentarz-siedliszcze/">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -91,6 +99,36 @@ input,textarea,select{font:inherit;color:var(--fg)}
 .orders th{color:var(--muted);font-weight:600}
 .tbl{overflow-x:auto}
 
+/* czytelność: większe napisy i przyciski (starsze osoby, telefon) */
+.help{font-size:16px}.note,.stat,.orders{font-size:16px}
+.inp{font-size:18px;padding:13px 14px;min-height:50px}
+.list button{padding:12px 8px;min-height:48px;align-items:center}
+.btn{font-size:17px;padding:12px 16px;min-height:48px}
+.chip{font-size:16px;padding:10px 16px;min-height:44px}
+.where{font-size:16px}.tip{font-size:15px}.intro .eb{font-size:14px}
+.pad{grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,54px)}
+.gbtn{font-size:17px;padding:13px 22px;min-height:50px}
+.gbtn.big{font-size:20px;padding:15px 30px;min-height:56px}
+.gbtn.link{background:transparent;border-color:transparent;text-decoration:underline;padding:13px 10px}
+.gates .others{display:flex;gap:10px;flex-wrap:wrap;width:100%}
+.gates .others[hidden]{display:none}
+.navbar{display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--accent);color:var(--accent-fg);flex-wrap:wrap}
+.navbar[hidden]{display:none}
+.navbar .arr{font-size:36px;line-height:1;flex:none;width:46px;text-align:center;transition:transform .15s}
+.navbar .nt{flex:1;min-width:150px}.navbar .nt b{display:block;font-size:21px;line-height:1.2}.navbar .nt small{font-size:16px;opacity:.92}
+.navbar .btn{background:rgba(255,255,255,.18);color:inherit;border:1px solid rgba(255,255,255,.45);padding:9px 14px}
+.tip{white-space:normal;max-width:calc(100% - 28px);text-align:center;z-index:3}
+.tc{display:none}
+@media (hover:none){.kb{display:none}.tc{display:inline}}
+/* telefon i tablet: wyszukiwarka na samej górze, nad widokiem 3D */
+@media (max-width:1000px){
+  main{display:flex;flex-direction:column;gap:14px}
+  aside{display:contents}
+  #pSearch{order:0}section{order:1}aside .panel:not(#pSearch){order:2}
+}
+@media (max-width:640px){.chip{font-size:15px;padding:8px 12px;min-height:40px}.hud{gap:6px;max-width:calc(100% - 160px)}#mini{width:120px;height:82px}.where{font-size:15px;max-width:calc(100% - 200px)}.where b{font-size:16px}
+  .intro h1{font-size:34px}.intro p{font-size:16px}.intro{padding:20px 16px}}
+
 .modal{position:fixed;inset:0;z-index:50;background:rgba(6,9,8,.66);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;
   padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
 .sheet{background:var(--surface);color:var(--fg);border-radius:16px;width:min(1000px,100%);margin-block:20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:hidden;position:relative}
@@ -166,6 +204,7 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
         <button class="chip glass" id="tWalk" type="button" aria-pressed="true">Spacer</button>
         <button class="chip glass" id="tMap" type="button" aria-pressed="false">Mapa</button>
         <button class="chip glass" id="tNight" type="button" aria-pressed="false">Wieczór</button>
+        <button class="chip glass" id="tGps" type="button" aria-pressed="false">📍 GPS</button>
         <select class="chip glass" id="tGate" aria-label="Przejdź do wejścia"></select>
         <button class="chip glass" id="tFly" type="button">Widok z góry</button>
       </div>
@@ -181,15 +220,21 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
       <div class="ov intro" id="intro">
         <div class="eb">Siedliszcze · ul. Szpitalna</div>
         <h1>Cmentarz parafialny<br>w Siedliszczu</h1>
-        <p>Odwiedź groby bliskich, zapal znicz i zostaw wspomnienie. Wybierz wejście, którym chcesz wejść.</p>
+        <p>Odwiedź groby bliskich, zapal znicz i zostaw wspomnienie. Wejdź bramą główną albo wybierz inne wejście.</p>
         <div class="gates" id="gates"></div>
       </div>
     </div>
-    <p class="help">Chodzenie: strzałki lub <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, rozglądanie: przeciągnij myszką lub palcem. Kliknij nagrobek, żeby otworzyć grób. Okrągłe znaczniki to wejścia i zdjęcia z prawdziwego cmentarza.</p>
+    <div class="navbar" id="nav" hidden role="status" aria-live="polite">
+      <div class="arr" id="navArr" aria-hidden="true">▲</div>
+      <div class="nt" id="navT"></div>
+      <button class="btn" type="button" id="navOpen">Karta grobu</button>
+      <button class="btn" type="button" id="navEnd">Zakończ</button>
+    </div>
+    <p class="help"><span class="kb">Chodzenie: strzałki lub <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, rozglądanie: przeciągnij myszką.</span><span class="tc">Rozglądaj się, przeciągając palcem. Do chodzenia służą strzałki na ekranie.</span> Kliknij nagrobek, żeby otworzyć grób. Okrągłe znaczniki to wejścia i zdjęcia z prawdziwego cmentarza.</p>
   </section>
 
   <aside>
-    <div class="panel">
+    <div class="panel" id="pSearch">
       <h2>Odszukaj grób</h2>
       <input class="inp" id="q" type="search" placeholder="Nazwisko, np. Kowalczyk" aria-label="Szukaj osoby">
       <ul class="list" id="results"></ul>
@@ -233,7 +278,9 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
         <div class="btns">
           <button class="btn" type="button" id="bCandle">Zapal znicz</button>
           <button class="btn ghost" type="button" id="bFlower">Połóż kwiaty</button>
+          <button class="btn" type="button" id="bGuide">Prowadź mnie do grobu</button>
           <button class="btn ghost" type="button" id="bGo">Podejdź do grobu</button>
+          <button class="btn ghost" type="button" id="bShare">Udostępnij link</button>
         </div>
         <p class="note" id="mSaved" hidden></p>
       </div>
@@ -388,7 +435,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 function norm(s){return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ł/g,"l")}
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);if(m<1)return"przed chwilą";if(m<60)return m+" min temu";const h=Math.round(m/60);if(h<24)return h+" godz. temu";const d=Math.round(h/24);return d+(d===1?" dzień temu":" dni temu")};
 const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
-let selected=null,night=false,mode="intro";
+let selected=null,night=false,mode="intro",nav=null,beam=null;
 const player={x:150,z:50,yaw:Math.PI,pitch:-.05,vx:0,vz:0,bob:0};
 const keys={};
 const COL_Z="znicze_v2",COL_W="wpisy_v2";
@@ -412,8 +459,12 @@ function onPointsChange(){
   $("points").querySelectorAll("button").forEach(b=>b.onclick=()=>openPoint(PTS[+b.dataset.i]));
   const ent=PTS.filter(p=>p.type==="wejscie");
   $("tGate").innerHTML=`<option value="">Wejścia ▾</option>`+ent.map(p=>`<option value="${PTS.indexOf(p)}">${esc(p.name)}</option>`).join("");
-  $("gates").innerHTML=ent.map((p,i)=>`<button class="gbtn${/główna/i.test(p.name)?" main":""}" type="button" data-i="${PTS.indexOf(p)}">${esc(p.name)}</button>`).join("");
-  $("gates").querySelectorAll("button").forEach(b=>b.onclick=()=>flyToPoint(PTS[+b.dataset.i]));
+  const mainG=ent.find(p=>/główna/i.test(p.name))||ent[0],restG=ent.filter(p=>p!==mainG);
+  $("gates").innerHTML=mainG?`<button class="gbtn main big" type="button" data-i="${PTS.indexOf(mainG)}">Wejdź na cmentarz</button>`
+    +`<button class="gbtn link" type="button" id="gGps">📍 Jestem na cmentarzu (GPS)</button>`+(restG.length?`<button class="gbtn link" type="button" id="gMore" aria-expanded="false">Inne wejście ▾</button><div class="others" id="gOthers" hidden>${restG.map(p=>`<button class="gbtn" type="button" data-i="${PTS.indexOf(p)}">${esc(p.name)}</button>`).join("")}</div>`:""):"";
+  $("gates").querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>flyToPoint(PTS[+b.dataset.i]));
+  if($("gGps"))$("gGps").onclick=()=>{if(!gps.on)gpsOn()};
+  if($("gMore"))$("gMore").onclick=()=>{const o=$("gOthers"),open=o.hidden;o.hidden=!open;$("gMore").setAttribute("aria-expanded",open);$("gMore").textContent=open?"Inne wejście ▴":"Inne wejście ▾"};
   if(GL.ready)buildMarkers();mapCache=null;drawMap();
 }
 async function initMemory(){
@@ -455,10 +506,52 @@ function renderGrave(){
   const ws=WP.filter(w=>w.g===g.code);
   $("mWpisy").innerHTML=ws.length?ws.map(w=>`<li>${esc(w.text)}<small>${esc(w.name||"Anonim")} · ${ago(w.t)}</small></li>`).join(""):`<li class="empty" style="background:none;padding:0">Brak wpisów. Napisz pierwszy.</li>`;
 }
-function openGrave(id){selected=id;highlight();mapCache=null;drawMap();$("mSaved").hidden=true;$("done").hidden=true;$("err").hidden=true;$("svcBox").open=false;renderServices();renderGrave();$("modal").hidden=false;$("mClose").focus()}
-const closeGrave=()=>{$("modal").hidden=true};
+function openGrave(id){selected=id;highlight();mapCache=null;drawMap();$("mSaved").hidden=true;$("done").hidden=true;$("err").hidden=true;$("svcBox").open=false;renderServices();renderGrave();$("modal").hidden=false;$("mClose").focus();try{history.replaceState(null,"","#g="+encodeURIComponent(GR[id].code))}catch(e){}}
+const closeGrave=()=>{$("modal").hidden=true;try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}};
+$("bShare").onclick=async()=>{const g=GR[selected];if(!g)return;const url=location.origin+location.pathname+"#g="+encodeURIComponent(g.code),b=$("bShare");
+  if(navigator.share){try{await navigator.share({title:"Cmentarz Siedliszcze – grób "+g.code,text:g.title,url});return}catch(e){if(e&&e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(url);b.textContent="Skopiowano link"}catch(e){prompt("Skopiuj link do grobu:",url)}
+  setTimeout(()=>{b.textContent="Udostępnij link"},2000)};
 $("mClose").onclick=closeGrave;$("modal").addEventListener("click",e=>{if(e.target===$("modal"))closeGrave()});
-$("bGo").onclick=()=>{goTo(selected);closeGrave()};
+$("bGo").onclick=()=>{endNav();goTo(selected);closeGrave()};
+/* ---- prowadzenie do grobu: strzałka, odległość, linia na mapie, słup światła ---- */
+function navWord(rel){const a=Math.abs(rel);return a<.4?"idź prosto":a<1.25?(rel>0?"skręć w lewo":"skręć w prawo"):a<2.4?(rel>0?"obróć się w lewo":"obróć się w prawo"):"zawróć"}
+function navUpdate(){if(nav===null)return;const g=GR[nav],dx=g.x-player.x,dz=g.z-player.z,d=Math.hypot(dx,dz),here=d<6;
+  let rel=Math.atan2(-dx,-dz)-player.yaw;rel=Math.atan2(Math.sin(rel),Math.cos(rel));
+  const arr=$("navArr");arr.textContent=here?"✓":"▲";arr.style.transform=here?"none":`rotate(${-rel}rad)`;
+  $("navT").innerHTML=`<b>${here?"Jesteś przy grobie":"Do grobu: "+Math.round(d)+" m"}</b><small>Grób ${esc(g.code)}, kwatera ${esc(g.kw)}${here?"":" · "+navWord(rel)}${gps.on&&gps.fix?" · GPS ±"+Math.round(gps.acc)+" m":""}</small>`;
+  if(here&&beam)beam.visible=false}
+function startNav(id){const g=GR[id];nav=id;selected=id;highlight();
+  if(beam){beam.position.set(g.x,groundY(g.x,g.z)+35,g.z);beam.visible=true}
+  $("nav").hidden=false;
+  if(mode==="intro"){const e=PTS.find(p=>p.type==="wejscie"&&/główna/i.test(p.name))||PTS.find(p=>p.type==="wejscie");if(e)flyToPoint(e)}
+  navUpdate();drawMap()}
+function endNav(){nav=null;$("nav").hidden=true;if(beam)beam.visible=false;drawMap()}
+$("bGuide").onclick=()=>{const id=selected;closeGrave();startNav(id)};
+/* ---- GPS: pozycja z telefonu na planie cmentarza (te same stałe co w scripts/update.py) ---- */
+const gps={on:false,fix:false,x:0,z:0,acc:0,id:null};let compass=false,tipT=0;
+const KXg=Math.cos(51.1996*Math.PI/180)*111320,KYg=110574;
+const llToScene=(lat,lng)=>[(lng-23.1508)*KXg,(51.2004-lat)*KYg];
+function gpsMsg(t){showTip(t);clearTimeout(tipT);tipT=setTimeout(()=>showTip(""),7000)}
+function updGpsUI(){$("tGps").setAttribute("aria-pressed",gps.on);const g=$("gGps");if(g)g.textContent=gps.on?"📍 GPS włączony":"📍 Jestem na cmentarzu (GPS)"}
+function onOri(e){if(!gps.on)return;let h=null;if(typeof e.webkitCompassHeading==="number")h=e.webkitCompassHeading;else if(e.absolute&&typeof e.alpha==="number")h=(360-e.alpha)%360;
+  if(h===null)return;compass=true;let d=-h*Math.PI/180-player.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));player.yaw+=d*.25}
+function listenCompass(){addEventListener("deviceorientationabsolute",onOri,true);addEventListener("deviceorientation",onOri,true)}
+function gpsOn(){
+  if(!navigator.geolocation){gpsMsg("Ta przeglądarka nie obsługuje GPS.");return}
+  gps.on=true;gps.fix=false;compass=false;updGpsUI();gpsMsg("Szukam Twojej pozycji…");
+  try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==="function")DeviceOrientationEvent.requestPermission().then(r=>{if(r==="granted")listenCompass()}).catch(()=>{});else listenCompass()}catch(e){}
+  gps.id=navigator.geolocation.watchPosition(onGps,e=>{gpsMsg(e.code===1?"Brak zgody na lokalizację. Włącz ją w ustawieniach przeglądarki i spróbuj jeszcze raz.":"Nie mogę ustalić pozycji. Wyjdź na otwartą przestrzeń i spróbuj ponownie.");gpsOff()},{enableHighAccuracy:true,maximumAge:2000,timeout:25000})}
+function gpsOff(){gps.on=false;gps.fix=false;if(gps.id!==null){navigator.geolocation.clearWatch(gps.id);gps.id=null}updGpsUI();drawMap();navUpdate()}
+function onGps(p){const[x,z]=llToScene(p.coords.latitude,p.coords.longitude);
+  const out=Math.max(0,-x,x-IMG.w,-z,z-IMG.h);
+  if(out>80){gpsMsg("Wygląda na to, że nie jesteś na cmentarzu (jesteś ok. "+Math.round(out)+" m od niego). GPS wyłączony.");gpsOff();return}
+  gps.x=x;gps.z=z;gps.acc=p.coords.accuracy||0;const first=!gps.fix;gps.fix=true;
+  const hd=p.coords.heading;if(!compass&&hd!=null&&!isNaN(hd)&&(p.coords.speed||0)>.6)player.yaw=-hd*Math.PI/180;
+  if(first){if(mode==="intro"||mode==="fly")startWalk(x,z,player.yaw);else{player.x=x;player.z=z}setView(true);gpsMsg("Jesteś na mapie (dokładność ok. "+Math.round(gps.acc)+" m)")}
+  drawMap();navUpdate()}
+$("tGps").onclick=()=>{if(gps.on)gpsOff();else gpsOn()};
+$("navEnd").onclick=endNav;$("navOpen").onclick=()=>{if(nav!==null)openGrave(nav)};
 $("bCandle").onclick=async()=>{const c=(document.querySelector('input[name="cc"]:checked')||{}).value||"czerwony";savedNote(await save(COL_Z,{g:GR[selected].code,kind:"znicz",c}))};
 $("bFlower").onclick=async()=>savedNote(await save(COL_Z,{g:GR[selected].code,kind:"kwiaty"}));
 $("bWpis").onclick=async()=>{const text=$("wText").value.trim();if(!text){$("wText").focus();return}
@@ -481,7 +574,7 @@ $("q").addEventListener("input",()=>{const q=norm($("q").value.trim());if(!q){$(
   if(!PERSONS.length){$("results").innerHTML=`<li class="empty">Wczytuję listę pochowanych…</li>`;return}
   const words=q.split(/\s+/);const list=PERSONS.filter(p=>words.every(w=>p.n.includes(w))).slice(0,12);
   $("results").innerHTML=list.length?list.map(p=>`<li><button type="button" data-id="${p.gid}"><span>${esc(p.full)}</span><small>${p.born?esc(yr(p.born))+"–":p.died?"zm. ":""}${esc(yr(p.died))} · ${esc(GR[p.gid].code)}</small></button></li>`).join(""):`<li class="empty">Nie znaleziono. Sprawdź pisownię nazwiska.</li>`;
-  $("results").querySelectorAll("button").forEach(b=>b.onclick=()=>{goTo(+b.dataset.id);openGrave(+b.dataset.id)})});
+  $("results").querySelectorAll("button").forEach(b=>b.onclick=()=>openGrave(+b.dataset.id))});
 
 /* ============ PUNKTY: ZDJĘCIA, PANORAMY, DODAWANIE ============ */
 let curPoint=null,pano=null;
@@ -567,11 +660,12 @@ function mapDraw(cv,full){
   const ctx=cv.getContext("2d"),{s,ox,oy}=tf(cv),P=(x,z)=>[ox+x*s,oy+z*s];
   ctx.drawImage(mapStatic(cv,full),0,0);
   if(selected!==null){const g=GR[selected],[c,d]=P(g.x,g.z);ctx.strokeStyle="#c27a12";ctx.lineWidth=3;ctx.beginPath();ctx.arc(c,d,Math.max(8,s*3),0,7);ctx.stroke()}
+  if(nav!==null&&mode!=="intro"){const g=GR[nav],[a,b]=P(player.x,player.z),[c2,d2]=P(g.x,g.z);ctx.save();ctx.setLineDash([10,8]);ctx.strokeStyle="#e0861a";ctx.lineWidth=full?4:3;ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c2,d2);ctx.stroke();ctx.restore()}
   for(const p of PTS){const[a,c]=P(p.x,p.z),r=full?Math.max(8,s*2.6):5;ctx.fillStyle=p.type==="wejscie"?"#2f4a3e":"#b8690c";ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(a,c,r,0,7);ctx.fill();ctx.stroke()}
   if(full){ctx.textAlign="center";const ink="#2b332d";ctx.font=`600 ${Math.max(11,Math.round(s*2.4))}px "Source Sans 3", Arial, sans-serif`;
     ctx.textAlign="left";ctx.textBaseline="middle";const fh=Math.max(16,s*3);
     for(const p of PTS){const[a,c]=P(p.x,p.z);const tw=ctx.measureText(p.name).width,xx=a+Math.max(12,s*3.4);ctx.fillStyle="rgba(255,255,255,.92)";ctx.fillRect(xx-4,c-fh/2,tw+8,fh);ctx.fillStyle=ink;ctx.fillText(p.name,xx,c+1)}ctx.textBaseline="alphabetic"}
-  if(mode!=="intro"){const[px,pz]=P(player.x,player.z);ctx.save();ctx.translate(px,pz);ctx.rotate(-player.yaw);ctx.fillStyle="#1f6fd1";ctx.strokeStyle="#fff";ctx.lineWidth=2;
+  if(mode!=="intro"){const[px,pz]=P(player.x,player.z);if(gps.on&&gps.fix){ctx.fillStyle="rgba(31,111,209,.16)";ctx.beginPath();ctx.arc(px,pz,Math.max(10,gps.acc*s),0,7);ctx.fill()}ctx.save();ctx.translate(px,pz);ctx.rotate(-player.yaw);ctx.fillStyle="#1f6fd1";ctx.strokeStyle="#fff";ctx.lineWidth=2;
     const r=full?Math.max(9,s*3):6;ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(r*.7,r*.7);ctx.lineTo(0,r*.3);ctx.lineTo(-r*.7,r*.7);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()}
 }
 function drawMap(){if(!GR.length)return;if(!$("mini").hidden)mapDraw($("mini"),false);if(!$("map").hidden)mapDraw($("map"),true)}
@@ -588,7 +682,7 @@ function clickMap(cv,ev,full){const[x,z]=mapToWorld(cv,ev);
     PTS.push({id:"e"+Date.now(),type:"wejscie",name:n.trim()||("Wejście "+(PTS.length+1)),x:+x.toFixed(1),z:+z.toFixed(1)});onPointsChange();editPanel();return}
   if(placing){if(inPoly(x,z,SITE))openAdd(x,z);return}
   const pt=PTS.find(p=>Math.hypot(p.x-x,p.z-z)<(full?4:6));if(pt){openPoint(pt);return}
-  const g=nearest(x,z,full?2:4);if(g){goTo(g.id);openGrave(g.id);return}
+  const g=nearest(x,z,full?2:4);if(g){openGrave(g.id);return}
   if(walkable(x,z))flyTo(x,z,player.yaw,-.06,1.6)}
 $("map").addEventListener("click",ev=>clickMap($("map"),ev,true));
 $("mini").addEventListener("click",()=>{if(mode==="walk")setView(true)});
@@ -691,6 +785,7 @@ function startGL(){
   scene.add(glassI,capI,flameI);
   for(let i=0;i<6;i++){const pl=new THREE.PointLight("#ffa043",0,5,2);scene.add(pl);candleLights.push(pl)}
   hl=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,.02,1)),new THREE.LineBasicMaterial({color:"#ffcf6a",transparent:true,opacity:.9}));hl.visible=false;scene.add(hl);
+  beam=new THREE.Mesh(new THREE.CylinderGeometry(.45,.45,70,16,1,true),new THREE.MeshBasicMaterial({color:"#ffcf6a",transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide}));beam.visible=false;scene.add(beam);
   const pg=new THREE.PlaneGeometry(1,1);
   for(let i=0;i<48;i++){const c=document.createElement("canvas");c.width=512;c.height=512;const tx=new THREE.CanvasTexture(c);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=8;
     const m=new THREE.Mesh(pg,new THREE.MeshStandardMaterial({map:tx,transparent:true,roughness:.35,metalness:.55}));m.visible=false;scene.add(m);labels.push({m,c,tex:tx,id:-1})}
@@ -996,7 +1091,8 @@ function loop(t){
     const tx=(-Math.sin(player.yaw)*f-Math.cos(player.yaw)*str)*wsp,tz=(-Math.cos(player.yaw)*f+Math.sin(player.yaw)*str)*wsp;
     player.vx+=(tx-player.vx)*Math.min(1,dt*7);player.vz+=(tz-player.vz)*Math.min(1,dt*7);
     const nx=player.x+player.vx*dt,nz=player.z+player.vz*dt;
-    if(walkable(nx,nz)){player.x=nx;player.z=nz}else{player.vx*=.3;player.vz*=.3}
+    if(gps.on&&gps.fix){const k=Math.min(1,dt*2);player.x+=(gps.x-player.x)*k;player.z+=(gps.z-player.z)*k;player.vx=player.vz=0}
+    else if(walkable(nx,nz)){player.x=nx;player.z=nz}else{player.vx*=.3;player.vz*=.3}
     const sp=Math.hypot(player.vx,player.vz);player.bob+=sp*dt*2.2;
     const gy=groundY(player.x,player.z);camera.position.set(player.x,gy+1.65+Math.sin(player.bob*2)*.025*Math.min(1,sp/3),player.z);camera.rotation.order="YXZ";camera.rotation.set(player.pitch,player.yaw,0);
     shadowFollow(player.x,player.z)}
@@ -1004,7 +1100,7 @@ function loop(t){
   if(hl&&hl.visible)hl.material.opacity=.55+Math.sin(t*.004)*.3;
   renderer.render(scene,camera);
   acc+=dt;acc2+=dt;
-  if(acc>.15){acc=0;if(mode==="walk"){$("where").innerHTML=`<b>${esc(whereAt(player.x,player.z))}</b>`;drawMap()}}
+  if(acc>.15){acc=0;if(mode==="walk"){$("where").innerHTML=`<b>${esc(whereAt(player.x,player.z))}</b>`;drawMap()}if(nav!==null)navUpdate()}
   if(acc2>.3&&mode!=="intro"){acc2=0;updateLabels()}
   requestAnimationFrame(loop)}
 function shadowFollow(x,z){const s=sun.shadow.camera;if(s.right!==40){s.left=s.bottom=-40;s.right=s.top=40;s.updateProjectionMatrix()}
@@ -1053,6 +1149,8 @@ Promise.all([window.__GROBY__?Promise.resolve(window.__GROBY__):fetch("groby.jso
   try{startGL();const a=aerialPose(introA);camera.position.copy(a.p);camera.lookAt(a.t)}
   catch(e){$("stage").insertAdjacentHTML("beforeend",'<div class="ov nogl">Ta przeglądarka nie pokazuje widoku 3D. Użyj mapy.</div>');$("intro").classList.add("out");$("hud").hidden=false;setView(true)}
   onMemoryChange();$("q").dispatchEvent(new Event("input"));
+  const hm=/^#g=(.+)$/.exec(location.hash),hg=hm&&BYCODE[decodeURIComponent(hm[1])];
+  if(hg&&!EDIT){$("intro").classList.add("out");$("hud").hidden=false;setView(true);openGrave(hg.id)}
   if(EDIT){PTS=[];onPointsChange();$("intro").classList.add("out");$("hud").hidden=false;setView(true);showTip("Tryb zaznaczania wejść: kliknij na mapie każde prawdziwe wejście");editPanel()}
 })
 .catch(()=>{introP.textContent="Nie udało się wczytać planu cmentarza. Odśwież stronę."});
