@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Poprawianie kierunku grobów</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1b1f1c;color:#f1ede3;font:16px/1.4 system-ui,Segoe UI,Arial,sans-serif;overflow:hidden}
+#cv{position:absolute;inset:0 0 auto 0;width:100%;touch-action:none;cursor:grab;display:block}
+#bar{position:absolute;left:0;right:0;bottom:0;background:#26302a;border-top:1px solid #46544b;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px}
+#info{font-size:17px;min-height:24px}
+#info small{opacity:.8}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;border:1px solid #6b7d71;background:#33413a;color:#f1ede3;border-radius:10px;padding:10px 14px;min-height:46px;cursor:pointer}
+button.main{background:#e7d9b1;color:#1b1f1c;border-color:#e7d9b1}
+button:disabled{opacity:.4;cursor:default}
+#msg{font-size:14px;opacity:.85}
+#zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+#zoom button{width:46px;padding:0;font-size:22px}
+#help{position:absolute;left:10px;top:10px;max-width:min(520px,calc(100% - 80px));background:#000a;padding:8px 12px;border-radius:10px;font-size:14px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="help"><b>Poprawianie kierunku grobów.</b> Czerwona kreska = strona, po której stoi pomnik. Kliknij grób, potem wybierz przycisk. Przeciągnij, aby przesuwać, kółko myszy lub +/− aby powiększać.</div>
+<div id="zoom"><button id="zi" aria-label="Powiększ">+</button><button id="zo" aria-label="Pomniejsz">−</button></div>
+<div id="bar">
+  <div id="info">Kliknij grób na zdjęciu.</div>
+  <div class="row">
+    <button class="main" id="bOne" disabled>Obróć ten grób</button>
+    <button class="main" id="bRow" disabled>Obróć cały rząd</button>
+    <button id="bNear" disabled>Obróć okolicę (10 m)</button>
+    <button id="bUndo" disabled>Cofnij</button>
+    <button id="bCopy">Kopiuj poprawki</button>
+  </div>
+  <div id="msg">Wczytuję zdjęcie i groby…</div>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const cv=$("cv"),ctx=cv.getContext("2d");
+let G=[],BY={},IMGW=265.07,IMGH=309.61,ortho=null,base={},fix={},sel=-1,undo=[];
+const KEY="popr_kierunku_v1";
+let s=3,ox=0,oy=0,dpr=Math.min(devicePixelRatio||1,2);
+const TAU=Math.PI*2,norm=a=>{a%=TAU;if(a>Math.PI)a-=TAU;if(a<=-Math.PI)a+=TAU;return a};
+const eff=g=>fix[g.code]!==undefined?fix[g.code]:g.yaw;
+const grid={};const gk=(x,z)=>Math.floor(x/6)+","+Math.floor(z/6);
+
+function resize(){const bar=$("bar").getBoundingClientRect().height;cv.style.height=(innerHeight-bar)+"px";cv.width=innerWidth*dpr;cv.height=(innerHeight-bar)*dpr;draw()}
+addEventListener("resize",resize);
+const cw=()=>cv.width/dpr,ch=()=>cv.height/dpr;
+function fit(){s=Math.min(cw()/IMGW,ch()/IMGH);ox=(cw()-IMGW*s)/2;oy=(ch()-IMGH*s)/2}
+const toScr=(x,z)=>[ox+x*s,oy+z*s],toWorld=(px,py)=>[(px-ox)/s,(py-oy)/s];
+
+function corners(g,y){const sn=Math.sin(y),cs=Math.cos(y),L=g.L/2,W=g.W/2;
+  const P=(a,b)=>toScr(g.x+a*cs+b*sn,g.z-a*sn+b*cs);
+  return{c:[P(-W,-L),P(W,-L),P(W,L),P(-W,L)],front:[P(-W,L),P(W,L)]}}
+function draw(){ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle="#1b1f1c";ctx.fillRect(0,0,cw(),ch());
+  if(ortho)ctx.drawImage(ortho,ox,oy,IMGW*s,IMGH*s);
+  const x0=-ox/s-3,x1=(cw()-ox)/s+3,z0=-oy/s-3,z1=(ch()-oy)/s+3;
+  for(let i=0;i<G.length;i++){const g=G[i];if(g.x<x0||g.x>x1||g.z<z0||g.z>z1)continue;
+    const y=eff(g),k=corners(g,y),fixed=fix[g.code]!==undefined;
+    ctx.beginPath();ctx.moveTo(...k.c[0]);for(let j=1;j<4;j++)ctx.lineTo(...k.c[j]);ctx.closePath();
+    if(fixed){ctx.fillStyle="rgba(60,200,255,.22)";ctx.fill()}
+    ctx.lineWidth=i===sel?3:1;ctx.strokeStyle=i===sel?"#fff":fixed?"#54d0ff":"#ffe14d";ctx.stroke();
+    ctx.beginPath();ctx.moveTo(...k.front[0]);ctx.lineTo(...k.front[1]);ctx.lineWidth=Math.max(2,Math.min(6,s*.5));ctx.strokeStyle="#ff2d2d";ctx.stroke()}
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(fix))}catch(e){}}
+function ui(){const g=G[sel];$("bOne").disabled=$("bRow").disabled=$("bNear").disabled=sel<0;$("bUndo").disabled=!undo.length;
+  const n=Object.keys(fix).length;
+  $("info").innerHTML=g?`<b>Grób ${g.code}</b> · kwatera ${g.kw}<br><small>${g.names||"bez danych o pochowanych"}</small>`:"Kliknij grób na zdjęciu.";
+  $("msg").textContent=`Poprawionych grobów: ${n}. Wybierz „Kopiuj poprawki” i wklej je w rozmowie z Claude.`}
+function flipSet(idxs){const prev={};for(const i of idxs){const g=G[i];prev[g.code]=fix[g.code];
+    const ny=norm(eff(g)+Math.PI);if(Math.abs(norm(ny-g.yaw))<.05)delete fix[g.code];else fix[g.code]=+ny.toFixed(3)}
+  undo.push(prev);save();ui();draw();return idxs.length}
+function row(i){const g=G[i],y=eff(g),fx=Math.sin(y),fz=Math.cos(y),vx=Math.cos(y),vz=-Math.sin(y),seen=new Set([i]),q=[i];
+  while(q.length&&seen.size<80){const a=G[q.shift()];
+    for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const j of grid[(Math.floor(a.x/6)+dx)+","+(Math.floor(a.z/6)+dz)]||[]){
+      if(seen.has(j))continue;const h=G[j],rx=h.x-a.x,rz=h.z-a.z,u=rx*fx+rz*fz,v=rx*vx+rz*vz;
+      if(Math.abs(u)<.9&&Math.abs(v)<(a.W+h.W)/2+1.4){const hy=eff(h);if(Math.sin(hy)*fx+Math.cos(hy)*fz>0){seen.add(j);q.push(j)}}}}
+  return[...seen]}
+function near(i,r){const g=G[i],y=eff(g),fx=Math.sin(y),fz=Math.cos(y),out=[];
+  for(let j=0;j<G.length;j++){const h=G[j];if(Math.hypot(h.x-g.x,h.z-g.z)>r)continue;const hy=eff(h);if(Math.sin(hy)*fx+Math.cos(hy)*fz>0)out.push(j)}return out}
+$("bOne").onclick=()=>{if(sel>=0)flipSet([sel]);$("msg").textContent="Obrócono 1 grób."};
+$("bRow").onclick=()=>{if(sel>=0)$("msg").textContent="Obrócono rząd: "+flipSet(row(sel))+" grobów."};
+$("bNear").onclick=()=>{if(sel>=0)$("msg").textContent="Obrócono okolicę: "+flipSet(near(sel,10))+" grobów."};
+$("bUndo").onclick=()=>{const p=undo.pop();if(!p)return;for(const c in p){if(p[c]===undefined)delete fix[c];else fix[c]=p[c]}save();ui();draw()};
+$("bCopy").onclick=async()=>{const o=Object.fromEntries(Object.keys(fix).sort().map(k=>[k,fix[k]])),t=JSON.stringify({yaw:o});
+  try{await navigator.clipboard.writeText(t);$("msg").textContent="Skopiowano ("+Object.keys(fix).length+" grobów). Wklej w rozmowie z Claude."}catch(e){prompt("Skopiuj poprawki (Ctrl+C):",t)}};
+addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;const k=e.key.toLowerCase();if(k==="r")$("bOne").click();if(k==="t")$("bRow").click();if(k==="z")$("bUndo").click()});
+
+/* przesuwanie, powiększanie, klik */
+const ptrs=new Map();let drag=null,pinch=null,moved=0;
+cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=0;
+  if(ptrs.size===1)drag={x:e.clientX,y:e.clientY,ox,oy};else if(ptrs.size===2){const a=[...ptrs.values()];pinch={d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),s}}});
+cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===2&&pinch){const a=[...ptrs.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),cx=(a[0][0]+a[1][0])/2,cy=(a[0][1]+a[1][1])/2-cv.getBoundingClientRect().top;zoomAt(cx,cy,pinch.s*d/pinch.d);moved=99}
+  else if(drag&&ptrs.size===1){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;moved=Math.max(moved,Math.hypot(dx,dy));ox=drag.ox+dx;oy=drag.oy+dy;draw()}});
+cv.addEventListener("pointerup",e=>{ptrs.delete(e.pointerId);if(!ptrs.size){if(drag&&moved<6)pick(e.clientX,e.clientY-cv.getBoundingClientRect().top);drag=null;pinch=null}else drag=null});
+cv.addEventListener("pointercancel",e=>{ptrs.delete(e.pointerId);drag=null;pinch=null});
+function zoomAt(px,py,ns){ns=Math.max(1.5,Math.min(60,ns));const[wx,wz]=toWorld(px,py);s=ns;ox=px-wx*s;oy=py-wz*s;draw()}
+cv.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.clientX,e.clientY-cv.getBoundingClientRect().top,s*(e.deltaY<0?1.2:1/1.2))},{passive:false});
+$("zi").onclick=()=>zoomAt(cw()/2,ch()/2,s*1.5);$("zo").onclick=()=>zoomAt(cw()/2,ch()/2,s/1.5);
+function pick(px,py){const[x,z]=toWorld(px,py);let best=-1,bd=1e9;
+  for(const dx of[-1,0,1])for(const dz of[-1,0,1])for(const i of grid[(Math.floor(x/6)+dx)+","+(Math.floor(z/6)+dz)]||[]){const g=G[i],y=eff(g),sn=Math.sin(y),cs=Math.cos(y),rx=x-g.x,rz=z-g.z,b=rx*sn+rz*cs,a=rx*cs-rz*sn;
+    if(Math.abs(a)<=g.W/2+.25&&Math.abs(b)<=g.L/2+.25){const d=Math.hypot(rx,rz);if(d<bd){bd=d;best=i}}}
+  sel=best;ui();draw()}
+
+/* start */
+Promise.all([fetch("groby.json").then(r=>r.json()),fetch("poprawki_kierunku.json").then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([d,p])=>{
+  IMGW=d.img.w;IMGH=d.img.h;
+  G=d.g.map(r=>({code:r[0],kw:r[1],x:r[2],z:r[3],yaw:r[4],L:r[5],W:r[6],names:r[7].map(q=>(q[0]+" "+q[1]).trim()).join(", ")}));
+  G.forEach((g,i)=>{BY[g.code]=i;(grid[gk(g.x,g.z)]=grid[gk(g.x,g.z)]||[]).push(i)});
+  base=(p&&p.yaw)||{};fix={...base};try{Object.assign(fix,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
+  for(const c in fix)if(!(c in BY))delete fix[c];
+  const im=new Image();im.onload=()=>{ortho=im;draw()};im.src="orto.jpg";
+  const hm=/^#g=(.+)$/.exec(location.hash);resize();fit();
+  if(hm&&BY[decodeURIComponent(hm[1])]!==undefined){sel=BY[decodeURIComponent(hm[1])];const g=G[sel];s=14;const[px,py]=[cw()/2,ch()/2];ox=px-g.x*s;oy=py-g.z*s}
+  ui();draw();
+}).catch(()=>{$("msg").textContent="Nie udało się wczytać danych cmentarza."});
+})();
+</script>
+</body>
+</html>

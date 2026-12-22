@@ -98,16 +98,101 @@ def grave_geometry(poly):
     pts = [to_scene(p[0], p[1]) for p in poly[:-1]]
     cx = sum(p[0] for p in pts) / len(pts)
     cz = sum(p[1] for p in pts) / len(pts)
-    edges = []
-    for i in range(len(pts)):
-        a, b = pts[i], pts[(i + 1) % len(pts)]
-        edges.append((math.hypot(b[0] - a[0], b[1] - a[1]), b[0] - a[0], b[1] - a[1]))
-    longest = max(edges)
-    shortest = min(e[0] for e in edges)
-    yaw = math.atan2(longest[1], longest[2])  # kierunek długiej osi (sin=X, cos=Z)
+    rect = min_rect(pts)
+    if rect:
+        cx, cz, dx, dz, L, W = rect  # prostokąt o najmniejszym polu: odporny na dodatkowe wierzchołki obrysu
+    else:
+        edges = []
+        for i in range(len(pts)):
+            a, b = pts[i], pts[(i + 1) % len(pts)]
+            edges.append((math.hypot(b[0] - a[0], b[1] - a[1]), b[0] - a[0], b[1] - a[1]))
+        longest = max(edges)
+        L, dx, dz = longest
+        W = min(e[0] for e in edges)
+    yaw = math.atan2(dx, dz)  # kierunek długiej osi (sin=X, cos=Z)
     if math.sin(yaw) * AWAY[0] + math.cos(yaw) * AWAY[1] < 0:
         yaw += math.pi
-    return cx, cz, yaw, longest[0], shortest
+    return cx, cz, yaw, L, W
+
+
+def min_rect(pts):
+    """Prostokąt o najmniejszym polu otaczający obrys. Zwraca (cx, cz, dx, dz, L, W): środek, kierunek długiej osi i wymiary."""
+    h = hull(pts)
+    if len(h) < 3:
+        return None
+    best = None
+    for i in range(len(h)):
+        a, b = h[i], h[(i + 1) % len(h)]
+        ex, ez = b[0] - a[0], b[1] - a[1]
+        n = math.hypot(ex, ez)
+        if n < 1e-6:
+            continue
+        ux, uz = ex / n, ez / n
+        vx, vz = -uz, ux
+        us = [p[0] * ux + p[1] * uz for p in h]
+        vs = [p[0] * vx + p[1] * vz for p in h]
+        u0, u1, v0, v1 = min(us), max(us), min(vs), max(vs)
+        area = (u1 - u0) * (v1 - v0)
+        if best is None or area < best[0] - 1e-9:
+            best = (area, ux, uz, vx, vz, u0, u1, v0, v1)
+    if not best:
+        return None
+    _, ux, uz, vx, vz, u0, u1, v0, v1 = best
+    lu, lv = u1 - u0, v1 - v0
+    cu, cv = (u0 + u1) / 2, (v0 + v1) / 2
+    cx, cz = cu * ux + cv * vx, cu * uz + cv * vz
+    if lu >= lv:
+        return cx, cz, ux, uz, lu, lv
+    return cx, cz, vx, vz, lv, lu
+
+
+NEW_SECTORS = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"}  # nowa część: wszystkie groby ustawione tak samo
+# Stara część (XI–XIII) ma groby obrócone w różne strony – tam zostaje ustalanie z orient() i ręczne poprawki (popraw.html).
+
+
+def uniform_new_sectors(G):
+    """W nowej części cmentarza pomnik stoi zawsze po stronie „w głąb cmentarza” (AWAY), nie od ulicy.
+    Potwierdzone przez właściciela (grób IX/160) i zdjęcia lotnicze; orient() zgadywał tu kierunek rząd po rzędzie i mylił się."""
+    n = 0
+    for g in G:
+        if g[1] in NEW_SECTORS and math.sin(g[4]) * AWAY[0] + math.cos(g[4]) * AWAY[1] < 0:
+            g[4] = round(g[4] + math.pi if g[4] < 0 else g[4] - math.pi, 3)
+            n += 1
+    print(f"  nowa część: odwrócono {n} grobów do wspólnego kierunku")
+
+
+def snap_axes(G):
+    """Groby prawie kwadratowe (L/W < 1,35) nie mają pewnej długiej osi: ustawiamy ją jak u sąsiadów z wyraźną osią (mediana okolicy)."""
+    cell = defaultdict(list)
+    for i, g in enumerate(G):
+        cell[(int(g[2] // 6), int(g[3] // 6))].append(i)
+    clear = lambda g: g[6] > 0 and g[5] / g[6] >= 1.35
+    fixed = 0
+    for i, g in enumerate(G):
+        if clear(g):
+            continue
+        cx, cz = int(g[2] // 6), int(g[3] // 6)
+        near = []
+        for a in range(-1, 2):
+            for b in range(-1, 2):
+                for j in cell[(cx + a, cz + b)]:
+                    if j != i and clear(G[j]):
+                        d = math.hypot(G[j][2] - g[2], G[j][3] - g[3])
+                        if d < 8:
+                            near.append((d, G[j][4]))
+        if len(near) < 2:
+            continue
+        near.sort()
+        # średnia osi (kąt podwojony – oś nie ma zwrotu)
+        sx = sum(math.cos(2 * t) for _, t in near[:5])
+        sy = sum(math.sin(2 * t) for _, t in near[:5])
+        ax = math.atan2(sy, sx) / 2
+        diff = lambda t: abs((t - ax + math.pi / 2) % math.pi - math.pi / 2)
+        if diff(g[4] + math.pi / 2) < diff(g[4]):
+            g[4] = round(g[4] + math.pi / 2 if g[4] + math.pi / 2 <= math.pi else g[4] - math.pi / 2, 3)
+            g[5], g[6] = g[6], g[5]
+            fixed += 1
+    print(f"  osie grobów prawie kwadratowych dopasowane do sąsiadów: {fixed}")
 
 
 def orient(G):
@@ -497,12 +582,17 @@ def main():
             photo_jobs.append((uid, photo))
         G.append([g["name"], g.get("sector") or "", round(x, 2), round(z, 2), round(yaw, 3), round(L, 2), round(W, 2),
                   by_grave.get(uid, []), uid if photo else ""])
+    snap_axes(G)
     orient(G)
-    print("Kierunek pomników z cieni na zdjęciu…")
-    try:
-        shadow_orient(G)
-    except Exception as ex:
-        print("  analiza cieni nieudana:", ex, file=sys.stderr)
+    uniform_new_sectors(G)
+    # Analiza cieni była chybiona (patrzyła wzdłuż długiej osi, a cienie padają w bok) i nadpisywała wynik orient().
+    # Wyłączona; włączenie tylko do eksperymentów: ORIENT_SHADOW=1
+    if os.environ.get("ORIENT_SHADOW") == "1":
+        print("Kierunek pomników z cieni na zdjęciu…")
+        try:
+            shadow_orient(G)
+        except Exception as ex:
+            print("  analiza cieni nieudana:", ex, file=sys.stderr)
 
     print("Zdjęcia grobów:", len(photo_jobs))
     with ThreadPoolExecutor(8) as ex:
