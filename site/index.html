@@ -118,13 +118,19 @@ input,textarea,select{font:inherit;color:var(--fg)}
 .navbar .nt{flex:1;min-width:150px}.navbar .nt b{display:block;font-size:21px;line-height:1.2}.navbar .nt small{font-size:16px;opacity:.92}
 .navbar .btn{background:rgba(255,255,255,.18);color:inherit;border:1px solid rgba(255,255,255,.45);padding:9px 14px}
 .tip{white-space:normal;max-width:calc(100% - 28px);text-align:center;z-index:3}
+.list li.fav{display:flex;gap:8px;align-items:center;border-top:1px solid var(--line)}
+.list li.fav:first-child{border-top-color:transparent}
+.list li.fav button{border-top:0}
+.list .fav .go{width:auto;flex:none;justify-content:center;border:1px solid var(--accent);color:var(--accent);padding:8px 14px;border-radius:9px;font-weight:600}
+#pFav[hidden]{display:none}
+#qrWrap canvas{max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
 .tc{display:none}
 @media (hover:none){.kb{display:none}.tc{display:inline}}
 /* telefon i tablet: wyszukiwarka na samej górze, nad widokiem 3D */
 @media (max-width:1000px){
   main{display:flex;flex-direction:column;gap:14px}
   aside{display:contents}
-  #pSearch{order:0}section{order:1}aside .panel:not(#pSearch){order:2}
+  #pSearch,#pFav{order:0}section{order:1}aside .panel:not(#pSearch):not(#pFav){order:2}
 }
 @media (max-width:640px){.chip{font-size:15px;padding:8px 12px;min-height:40px}.hud{gap:6px;max-width:calc(100% - 160px)}#mini{width:120px;height:82px}.where{font-size:15px;max-width:calc(100% - 200px)}.where b{font-size:16px}
   .intro h1{font-size:34px}.intro p{font-size:16px}.intro{padding:20px 16px}}
@@ -239,6 +245,10 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
       <input class="inp" id="q" type="search" placeholder="Nazwisko, np. Kowalczyk" aria-label="Szukaj osoby">
       <ul class="list" id="results"></ul>
     </div>
+    <div class="panel" id="pFav" hidden>
+      <h2>Moje groby</h2>
+      <ul class="list" id="favList"></ul>
+    </div>
     <div class="panel">
       <h2>Wejścia i zdjęcia</h2>
       <ul class="list" id="points"></ul>
@@ -262,6 +272,15 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
 <footer>Cmentarz parafialny w Siedliszczu. Lista pochowanych, numery, położenie i zdjęcia grobów pochodzą z ewidencji cmentarza w serwisie cmentarz.app i są publikowane za zgodą zarządcy. Dane i zdjęcia odświeżane automatycznie co 7 dni. Wygląd pomników jest poglądowy. Wejścia i skarpa odwzorowane z widoku z ulicy.</footer>
 </div>
 
+<div class="modal" id="qrModal" hidden role="dialog" aria-modal="true" aria-label="Kod QR do grobu" style="z-index:60">
+  <div class="sheet" style="display:block;width:min(440px,100%);padding:20px;text-align:center">
+    <h3 style="margin:0 0 6px;font-family:var(--display);font-size:26px">Kod QR do grobu</h3>
+    <p class="note" style="margin:0 0 12px">Po zeskanowaniu telefonem otworzy się karta tego grobu. Możesz pobrać obrazek, wydrukować go i dać rodzinie.</p>
+    <div id="qrWrap"></div>
+    <div class="btns" style="justify-content:center;margin-top:14px"><button class="btn" type="button" id="qrDl">Pobierz obrazek</button><button class="btn ghost" type="button" id="qrClose">Zamknij</button></div>
+  </div>
+</div>
+
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mName">
   <div class="sheet">
     <button class="close" id="mClose" type="button">Zamknij</button>
@@ -281,6 +300,8 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
           <button class="btn" type="button" id="bGuide">Prowadź mnie do grobu</button>
           <button class="btn ghost" type="button" id="bGo">Podejdź do grobu</button>
           <button class="btn ghost" type="button" id="bShare">Udostępnij link</button>
+          <button class="btn ghost" type="button" id="bFav" aria-pressed="false">☆ Dodaj do Moich grobów</button>
+          <button class="btn ghost" type="button" id="bQr">Kod QR</button>
         </div>
         <p class="note" id="mSaved" hidden></p>
       </div>
@@ -345,6 +366,7 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 (function(){
 "use strict";
@@ -404,7 +426,7 @@ function loadData(raw){const KD=raw.kinds||{};
       shape:old?(h*7%1<.5?3:0):Math.floor(h*13%1*3),h:old?1.2+h*7%1*.4:.85+h*5%1*.45,real:(h*31%1)<(old?.05:.2),thuja:false,flowers:!old&&(h*23%1)<.28};
     applyKind(g,KD[code]);if(POPRAWKI[code])Object.assign(g,POPRAWKI[code]);
     GR.push(g);BYCODE[code]=g;
-    for(const p of persons)PERSONS.push({gid:id,full:(p.first+" "+p.last).trim(),born:p.born,died:p.died,n:norm(p.first+" "+p.last)});
+    for(const p of persons)PERSONS.push({gid:id,full:(p.first+" "+p.last).trim(),born:p.born,died:p.died,n:norm(p.first+" "+p.last),ph:phon(p.first+" "+p.last)});
   }
   CENTER={x:GR.reduce((a,g)=>a+g.x,0)/GR.length,z:GR.reduce((a,g)=>a+g.z,0)/GR.length};
   IMG=raw.img;FOOT=raw.foot;SITE=FOOT;HG=raw.hgt||null;if(HG)HG.cm=cleanHeights(HG.cm,HG.nx);
@@ -506,7 +528,7 @@ function renderGrave(){
   const ws=WP.filter(w=>w.g===g.code);
   $("mWpisy").innerHTML=ws.length?ws.map(w=>`<li>${esc(w.text)}<small>${esc(w.name||"Anonim")} · ${ago(w.t)}</small></li>`).join(""):`<li class="empty" style="background:none;padding:0">Brak wpisów. Napisz pierwszy.</li>`;
 }
-function openGrave(id){selected=id;highlight();mapCache=null;drawMap();$("mSaved").hidden=true;$("done").hidden=true;$("err").hidden=true;$("svcBox").open=false;renderServices();renderGrave();$("modal").hidden=false;$("mClose").focus();try{history.replaceState(null,"","#g="+encodeURIComponent(GR[id].code))}catch(e){}}
+function openGrave(id){selected=id;highlight();mapCache=null;drawMap();$("mSaved").hidden=true;$("done").hidden=true;$("err").hidden=true;$("svcBox").open=false;renderServices();renderGrave();favBtn();$("modal").hidden=false;$("mClose").focus();try{history.replaceState(null,"","#g="+encodeURIComponent(GR[id].code))}catch(e){}}
 const closeGrave=()=>{$("modal").hidden=true;try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}};
 $("bShare").onclick=async()=>{const g=GR[selected];if(!g)return;const url=location.origin+location.pathname+"#g="+encodeURIComponent(g.code),b=$("bShare");
   if(navigator.share){try{await navigator.share({title:"Cmentarz Siedliszcze – grób "+g.code,text:g.title,url});return}catch(e){if(e&&e.name==="AbortError")return}}
@@ -551,6 +573,33 @@ function onGps(p){const[x,z]=llToScene(p.coords.latitude,p.coords.longitude);
   if(first){if(mode==="intro"||mode==="fly")startWalk(x,z,player.yaw);else{player.x=x;player.z=z}setView(true);gpsMsg("Jesteś na mapie (dokładność ok. "+Math.round(gps.acc)+" m)")}
   drawMap();navUpdate()}
 $("tGps").onclick=()=>{if(gps.on)gpsOff();else gpsOn()};
+/* ---- Moje groby (zapamiętane w przeglądarce) ---- */
+const FAV_KEY="cmentarz_ulubione";
+function favGet(){try{return JSON.parse(localStorage.getItem(FAV_KEY)||"[]").filter(c=>BYCODE[c])}catch(e){return[]}}
+function favSet(a){try{localStorage.setItem(FAV_KEY,JSON.stringify(a))}catch(e){}}
+function favBtn(){const g=GR[selected];if(!g)return;const on=favGet().includes(g.code);$("bFav").textContent=on?"★ W Moich grobach":"☆ Dodaj do Moich grobów";$("bFav").setAttribute("aria-pressed",on)}
+function favRender(){const a=favGet();$("pFav").hidden=!a.length;
+  $("favList").innerHTML=a.map(c=>{const g=BYCODE[c];return`<li class="fav"><button type="button" data-id="${g.id}"><span>${esc(g.title)}</span><small>${esc(g.code)}</small></button><button type="button" class="go" data-go="${g.id}">Prowadź</button></li>`}).join("");
+  $("favList").querySelectorAll("[data-id]").forEach(b=>b.onclick=()=>openGrave(+b.dataset.id));
+  $("favList").querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>startNav(+b.dataset.go))}
+$("bFav").onclick=()=>{const g=GR[selected];if(!g)return;const a=favGet(),i=a.indexOf(g.code);if(i>=0)a.splice(i,1);else a.push(g.code);favSet(a);favRender();favBtn()};
+/* ---- kod QR do grobu ---- */
+const graveUrl=g=>location.origin+location.pathname+"#g="+encodeURIComponent(g.code);
+function qrCanvas(g){if(typeof qrcode!=="function")return null;
+  const qr=qrcode(0,"M");qr.addData(graveUrl(g));qr.make();const n=qr.getModuleCount(),cell=Math.floor(520/(n+0)),qs=cell*n,W=640,H=820,c=document.createElement("canvas");c.width=W;c.height=H;
+  const x=c.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";const ox=(W-qs)/2,oy=40;
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(qr.isDark(r,k))x.fillRect(ox+k*cell,oy+r*cell,cell,cell);
+  x.fillStyle="#1c1f1d";x.textAlign="center";
+  const line=(t,px,y,w=700)=>{let s=px;x.font=`${w} ${s}px Georgia, serif`;while(x.measureText(t).width>W-40&&s>14){s-=2;x.font=`${w} ${s}px Georgia, serif`}x.fillText(t,W/2,y)};
+  let y=oy+qs+52;for(const p of g.persons.slice(0,3)){line((p.first+" "+p.last).trim(),34,y);y+=42}
+  line("Grób "+g.code+" · kwatera "+g.kw,26,y+8,500);line("Cmentarz parafialny w Siedliszczu",24,y+44,500);
+  x.fillStyle="#555";line(location.host+location.pathname.replace(/\/$/,""),18,H-24,400);return c}
+$("bQr").onclick=()=>{const g=GR[selected];if(!g)return;const w=$("qrWrap"),c=qrCanvas(g);w.innerHTML="";
+  if(!c){w.innerHTML='<p class="note">Nie udało się wczytać generatora kodów QR. Sprawdź internet i spróbuj ponownie.</p>';$("qrDl").hidden=true}
+  else{w.appendChild(c);$("qrDl").hidden=false;$("qrDl").onclick=()=>c.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="grob-"+g.code.replace(/\W+/g,"-")+".png";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)})}
+  $("qrModal").hidden=false;$("qrClose").focus()};
+$("qrClose").onclick=()=>{$("qrModal").hidden=true};
+$("qrModal").addEventListener("click",e=>{if(e.target===$("qrModal"))$("qrModal").hidden=true});
 $("navEnd").onclick=endNav;$("navOpen").onclick=()=>{if(nav!==null)openGrave(nav)};
 $("bCandle").onclick=async()=>{const c=(document.querySelector('input[name="cc"]:checked')||{}).value||"czerwony";savedNote(await save(COL_Z,{g:GR[selected].code,kind:"znicz",c}))};
 $("bFlower").onclick=async()=>savedNote(await save(COL_Z,{g:GR[selected].code,kind:"kwiaty"}));
@@ -570,10 +619,27 @@ $("order").addEventListener("submit",async e=>{e.preventDefault();
   $("done").hidden=false});
 
 /* ============ WYSZUKIWARKA ============ */
-$("q").addEventListener("input",()=>{const q=norm($("q").value.trim());if(!q){$("results").innerHTML="";return}
+/* zapis „na słuch”: ó=u, rz=ż=z, ch=h, y=i, w=v – żeby literówki typu Kowalcyk/Lukasz/Zukowski też znajdowały */
+function phon(s){return norm(String(s).toLowerCase().replace(/ó/g,"u")).replace(/rz/g,"z").replace(/ch/g,"h").replace(/ck/g,"k").replace(/y/g,"i").replace(/w/g,"v")}
+function dist(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;let p2=null,p1=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++){let v=Math.min(p1[j]+1,c[j-1]+1,p1[j-1]+(a[i-1]===b[j-1]?0:1));
+    if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])v=Math.min(v,p2[j-2]+1);c.push(v)}p2=p1;p1=c}return p1[n]}
+function searchPeople(raw){
+  const words=norm(raw.trim()).split(/\s+/).filter(Boolean);if(!words.length)return{list:[],fuzzy:false};
+  const exact=PERSONS.filter(p=>words.every(w=>p.n.includes(w))).slice(0,12);
+  if(exact.length||words.join("").length<3)return{list:exact,fuzzy:false};
+  const pw=words.map(phon),res=[];
+  for(const p of PERSONS){const toks=p.ph.split(" ");let tot=0,ok=true;
+    for(const w of pw){let best=9;
+      for(const t of toks){if(t.startsWith(w)||(w.length>=3&&t.includes(w))){best=1;break}
+        const tol=w.length>=7?2:w.length>=4?1:0;if(tol){const d=Math.min(dist(w,t),dist(w,t.slice(0,w.length)));if(d<=tol&&d+2<best)best=d+2}}
+      if(best===9){ok=false;break}tot+=best}
+    if(ok)res.push([tot,p])}
+  res.sort((a,b)=>a[0]-b[0]);return{list:res.slice(0,12).map(r=>r[1]),fuzzy:true}}
+$("q").addEventListener("input",()=>{const q=$("q").value.trim();if(!q){$("results").innerHTML="";return}
   if(!PERSONS.length){$("results").innerHTML=`<li class="empty">Wczytuję listę pochowanych…</li>`;return}
-  const words=q.split(/\s+/);const list=PERSONS.filter(p=>words.every(w=>p.n.includes(w))).slice(0,12);
-  $("results").innerHTML=list.length?list.map(p=>`<li><button type="button" data-id="${p.gid}"><span>${esc(p.full)}</span><small>${p.born?esc(yr(p.born))+"–":p.died?"zm. ":""}${esc(yr(p.died))} · ${esc(GR[p.gid].code)}</small></button></li>`).join(""):`<li class="empty">Nie znaleziono. Sprawdź pisownię nazwiska.</li>`;
+  const{list,fuzzy}=searchPeople(q);
+  $("results").innerHTML=(fuzzy&&list.length?`<li class="empty">Nie ma dokładnego wyniku. Czy chodziło o:</li>`:"")+(list.length?list.map(p=>`<li><button type="button" data-id="${p.gid}"><span>${esc(p.full)}</span><small>${p.born?esc(yr(p.born))+"–":p.died?"zm. ":""}${esc(yr(p.died))} · ${esc(GR[p.gid].code)}</small></button></li>`).join(""):`<li class="empty">Nie znaleziono. Sprawdź pisownię nazwiska.</li>`);
   $("results").querySelectorAll("button").forEach(b=>b.onclick=()=>openGrave(+b.dataset.id))});
 
 /* ============ PUNKTY: ZDJĘCIA, PANORAMY, DODAWANIE ============ */
@@ -1142,7 +1208,7 @@ const introP=document.querySelector("#intro p"),introText=introP.textContent;
 introP.textContent="Wczytuję plan cmentarza i listę pochowanych…";$("gates").hidden=true;
 Promise.all([window.__GROBY__?Promise.resolve(window.__GROBY__):fetch("groby.json").then(r=>{if(!r.ok)throw 0;return r.json()}),fetch("rodzaje.json").then(r=>r.ok?r.json():{}).catch(()=>({}))])
 .then(([raw,kinds])=>{raw.kinds=kinds;
-  loadData(raw);indexGraves();
+  loadData(raw);indexGraves();favRender();
   MB={x0:0,x1:IMG.w,z0:0,z1:IMG.h};SITE_IN=grow(SITE,-2);plantTrees();onPointsChange();
   PHOTO=new Image();PHOTO.onload=()=>{mapCache=null;drawMap()};PHOTO.src="orto.jpg";
   introP.textContent=introText+` Na cmentarzu jest ${GR.length.toLocaleString("pl-PL")} grobów i ${PERSONS.length.toLocaleString("pl-PL")} osób pochowanych.`;$("gates").hidden=false;
