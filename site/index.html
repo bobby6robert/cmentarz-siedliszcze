@@ -570,7 +570,10 @@ $("bGuide").onclick=()=>{const id=selected;closeGrave();startNav(id)};
 /* ---- GPS: pozycja z telefonu na planie cmentarza (te same stałe co w scripts/update.py) ---- */
 const gps={on:false,fix:false,x:0,z:0,acc:0,id:null};let compass=false,tipT=0;
 const KXg=Math.cos(51.1996*Math.PI/180)*111320,KYg=110574;
-const llToScene=(lat,lng)=>[(lng-23.1508)*KXg,(51.2004-lat)*KYg];
+// Zdjęcie z drona i dane cmentarz.app są przesunięte względem rzeczywistości (Geoportal) o ok. 1,8 m na wschód i 1,9 m na północ
+// (pomiar 22.12.2026, porównanie całego zdjęcia). Pozycję z telefonu przesuwamy tak samo, żeby trafiała w groby na mapie.
+const GPS_SHIFT_E=1.8,GPS_SHIFT_N=1.9;
+const llToScene=(lat,lng)=>[(lng-23.1508)*KXg+GPS_SHIFT_E,(51.2004-lat)*KYg-GPS_SHIFT_N];
 function gpsMsg(t){showTip(t);clearTimeout(tipT);tipT=setTimeout(()=>showTip(""),7000)}
 function updGpsUI(){$("tGps").setAttribute("aria-pressed",gps.on);const g=$("gGps");if(g)g.textContent=gps.on?"📍 GPS włączony":"📍 Jestem na cmentarzu (GPS)"}
 function onOri(e){if(!gps.on)return;let h=null;if(typeof e.webkitCompassHeading==="number")h=e.webkitCompassHeading;else if(e.absolute&&typeof e.alpha==="number")h=(360-e.alpha)%360;
