@@ -146,6 +146,21 @@ def min_rect(pts):
     return cx, cz, vx, vz, lv, lu
 
 
+NEW_SECTORS = {"I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"}  # nowa część: wszystkie groby ustawione tak samo
+# Stara część (XI–XIII) ma groby obrócone w różne strony – tam zostaje ustalanie z orient() i ręczne poprawki (popraw.html).
+
+
+def uniform_new_sectors(G):
+    """W nowej części cmentarza pomnik stoi zawsze po stronie „w głąb cmentarza” (AWAY), nie od ulicy.
+    Potwierdzone przez właściciela (grób IX/160) i zdjęcia lotnicze; orient() zgadywał tu kierunek rząd po rzędzie i mylił się."""
+    n = 0
+    for g in G:
+        if g[1] in NEW_SECTORS and math.sin(g[4]) * AWAY[0] + math.cos(g[4]) * AWAY[1] < 0:
+            g[4] = round(g[4] + math.pi if g[4] < 0 else g[4] - math.pi, 3)
+            n += 1
+    print(f"  nowa część: odwrócono {n} grobów do wspólnego kierunku")
+
+
 def snap_axes(G):
     """Groby prawie kwadratowe (L/W < 1,35) nie mają pewnej długiej osi: ustawiamy ją jak u sąsiadów z wyraźną osią (mediana okolicy)."""
     cell = defaultdict(list)
@@ -569,6 +584,7 @@ def main():
                   by_grave.get(uid, []), uid if photo else ""])
     snap_axes(G)
     orient(G)
+    uniform_new_sectors(G)
     # Analiza cieni była chybiona (patrzyła wzdłuż długiej osi, a cienie padają w bok) i nadpisywała wynik orient().
     # Wyłączona; włączenie tylko do eksperymentów: ORIENT_SHADOW=1
     if os.environ.get("ORIENT_SHADOW") == "1":
