@@ -375,7 +375,7 @@ let HG=null;
 function groundY(x,z){if(!HG)return 0;const fx=Math.max(0,Math.min(HG.nx-1.001,x/HG.step)),fz=Math.max(0,Math.min(HG.nz-1.001,z/HG.step)),i=fx|0,j=fz|0,u=fx-i,v=fz-j,c=HG.cm,n=HG.nx;
   return((c[j*n+i]*(1-u)+c[j*n+i+1]*u)*(1-v)+(c[(j+1)*n+i]*(1-u)+c[(j+1)*n+i+1]*u)*v)/100}
 let ENTR=[],DEFAULT_POINTS=[],IMG={w:265,h:310},FOOT=[],PHOTO=null;
-let GR=[],BYCODE={},PERSONS=[],SECT=[],SITE=[],CENTER={x:130,z:150};
+let GR=[],BYCODE={},PERSONS=[],SECT=[],SITE=[],CENTER={x:130,z:150},FIXYAW={};
 
 /* losowość powtarzalna (wygląd pomników, drzewa) */
 let seed=20261018;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -415,7 +415,7 @@ function applyKind(g,k){if(!k)return;const t=k[0],cross=/[+m]/.test(k)||t==="K";
 function loadData(raw){const KD=raw.kinds||{};
   for(const r of raw.g){
     const[code,kw,x,z,yaw0,L,W,ps,photo,hex]=r;const id=GR.length,old=OLD_SECT.has(kw),h=(id*2654435761>>>0)/4294967296;
-    const yaw=yaw0;
+    const yaw=FIXYAW[code]!==undefined?FIXYAW[code]:yaw0;  // ręczne poprawki kierunku (popraw.html → poprawki_kierunku.json)
     const persons=ps.map(p=>({first:p[0],last:p[1],born:p[2],died:p[3]}));
     const title=persons.length?persons.map(p=>(p.first+" "+p.last).trim()).join(", "):`Grób ${code}`;
     const nr=String(code).split("/").pop();
@@ -1206,8 +1206,8 @@ function editPanel(){let b=$("editBar");
 onPointsChange();onMemoryChange();initMemory();
 const introP=document.querySelector("#intro p"),introText=introP.textContent;
 introP.textContent="Wczytuję plan cmentarza i listę pochowanych…";$("gates").hidden=true;
-Promise.all([window.__GROBY__?Promise.resolve(window.__GROBY__):fetch("groby.json").then(r=>{if(!r.ok)throw 0;return r.json()}),fetch("rodzaje.json").then(r=>r.ok?r.json():{}).catch(()=>({}))])
-.then(([raw,kinds])=>{raw.kinds=kinds;
+Promise.all([window.__GROBY__?Promise.resolve(window.__GROBY__):fetch("groby.json").then(r=>{if(!r.ok)throw 0;return r.json()}),fetch("rodzaje.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("poprawki_kierunku.json").then(r=>r.ok?r.json():{}).catch(()=>({}))])
+.then(([raw,kinds,fixes])=>{raw.kinds=kinds;FIXYAW=(fixes&&fixes.yaw)||{};
   loadData(raw);indexGraves();favRender();
   MB={x0:0,x1:IMG.w,z0:0,z1:IMG.h};SITE_IN=grow(SITE,-2);plantTrees();onPointsChange();
   PHOTO=new Image();PHOTO.onload=()=>{mapCache=null;drawMap()};PHOTO.src="orto.jpg";
