@@ -1105,6 +1105,15 @@ function buildEntrances(){
     const al=new THREE.CanvasTexture(cm);fm.material.alphaMap=al;al.wrapS=al.wrapT=THREE.RepeatWrapping;
     const ac=cm.getContext("2d");ac.fillStyle="#000";ac.fillRect(0,0,64,64);ac.strokeStyle="#fff";ac.lineWidth=2.2;ac.beginPath();ac.moveTo(0,0);ac.lineTo(64,64);ac.moveTo(64,0);ac.lineTo(0,64);ac.stroke();al.needsUpdate=true;
     scene.add(fm);
+    // stary płot z siatki wzdłuż wschodniej granicy kwater I i IV (wg zdjęcia lotniczego; w danych cmentarza go nie ma)
+    {const OF=[[219.5,128],[216.2,150],[213.5,165],[209.2,185],[205.2,203],[202.5,218],[199.5,231],[195.8,250]],opos=[],ouv=[],oidx=[];let ou=0;
+      const pm=Std({color:"#6d6a63",roughness:.9});
+      for(let i=0;i<OF.length-1;i++){const[a0,b0]=OF[i],[a1,b1]=OF[i+1],L=Math.hypot(a1-a0,b1-b0),n=Math.max(1,Math.round(L/.6));
+        for(let k=0;k<n;k++){const xa=a0+(a1-a0)*k/n,za=b0+(b1-b0)*k/n,xb=a0+(a1-a0)*(k+1)/n,zb=b0+(b1-b0)*(k+1)/n,ya=groundY(xa,za),yb=groundY(xb,zb),d=Math.hypot(xb-xa,zb-za);
+          if(k%4===0)bar(new THREE.Vector3(xa,ya-.2,za),new THREE.Vector3(xa,ya+1.5,za),.035,pm);
+          const v=opos.length/3;opos.push(xa,ya+.05,za,xb,yb+.05,zb,xb,yb+1.4,zb,xa,ya+1.4,za);ouv.push(ou/.18,0,(ou+d)/.18,0,(ou+d)/.18,1.35/.18,ou/.18,1.35/.18);oidx.push(v,v+1,v+2,v,v+2,v+3);ou+=d}}
+      const og=new THREE.BufferGeometry();og.setAttribute("position",new THREE.Float32BufferAttribute(opos,3));og.setAttribute("uv",new THREE.Float32BufferAttribute(ouv,2));og.setIndex(oidx);og.computeVertexNormals();
+      scene.add(new THREE.Mesh(og,fm.material))}
     if(pos2.length){
       // przęsło 2 m: dół z pełnej płyty w „kamienie”, środek z toczonymi tralkami, góra – listwa z ozdobą i rozetą
       const W2=256,H2=180,draw=(x,alpha)=>{const f=alpha?"#fff":"#9a958b",sh=alpha?"#fff":"#77726a";x.fillStyle=alpha?"#000":"#9a958b";x.fillRect(0,0,W2,H2);x.fillStyle=f;
