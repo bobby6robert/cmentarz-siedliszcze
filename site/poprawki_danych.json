@@ -1,0 +1,6 @@
+{
+  "_opis": "Ręczne poprawki danych z cmentarz.app. Klucz: numer grobu, potem imię i nazwisko dokładnie jak w danych. Daty w formacie rok-miesiąc-dzień.",
+  "osoby": {
+    "IX/160": {"Józef Lepianka": {"died": "1991-3-27"}}
+  }
+}
