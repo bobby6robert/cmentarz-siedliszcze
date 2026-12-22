@@ -1031,8 +1031,8 @@ function buildStreet(){
   // jezdnia 6,6 m: asfalt, linie krawędziowe, przerywana linia środkowa
   const asph=tex(128,422,(x,w,h)=>{noise(x,w,h,"#55565a",["#47484b","#606165","#6a6b6e"],9000);x.fillStyle="#ecebe5";x.fillRect(0,8,w,6);x.fillRect(0,h-14,w,6);x.fillRect(0,h/2-3,w*.45,6)});
   const pav=(base,line)=>tex(128,128,(x,w,h)=>{noise(x,w,h,base,["#8e8a82","#aaa69d","#99958d"],2500);x.strokeStyle=line;x.lineWidth=2;for(let i=0;i<=4;i++){x.beginPath();x.moveTo(0,i*32);x.lineTo(w,i*32);x.stroke()}for(let j=0;j<4;j++)for(let i=0;i<=2;i++){x.beginPath();const o=(j%2)*32;x.moveTo(o+i*64,j*32);x.lineTo(o+i*64,j*32+32);x.stroke()}});
-  const ribbon=(o0,o1,map,ulen,vlen,dy)=>{const pos=[],uv=[],idx=[],N=Math.round(S.len/1.2);
-    for(let k=0;k<=N;k++){const s=S.len*k/N;for(const[o,v]of[[o0,0],[o1,1]]){const[px,pz]=S.at(s,o);pos.push(px,groundY(px,pz)+dy,pz);uv.push(s/ulen,v*(o1-o0)/vlen)}}
+  const ribbon=(o0,o1,map,ulen,vlen,dy,sa=0,sb=S.len)=>{const pos=[],uv=[],idx=[],N=Math.max(1,Math.round((sb-sa)/1.2));
+    for(let k=0;k<=N;k++){const s=sa+(sb-sa)*k/N;for(const[o,v]of[[o0,0],[o1,1]]){const[px,pz]=S.at(s,o);pos.push(px,groundY(px,pz)+dy,pz);uv.push(s/ulen,v*(o1-o0)/vlen)}}
     for(let k=0;k<N;k++){const v=k*2;idx.push(v,v+2,v+1,v+1,v+2,v+3)}
     const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
     const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map,roughness:.92,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2}));m.receiveShadow=true;scene.add(m)};
@@ -1040,13 +1040,24 @@ function buildStreet(){
   ribbon(-S.ROAD,S.ROAD,asph,4,6.6,.06);                                        // jezdnia
   ribbon(S.ROAD,S.ROAD+.18,curb,1,1,.14);ribbon(-S.ROAD-.18,-S.ROAD,curb,1,1,.14); // krawężniki
   ribbon(S.ROAD+.18,S.WALK,pav("#a29e95","#7d7a73"),.5,.5,.12);                 // chodnik po stronie cmentarza (~3 m)
-  ribbon(-S.ROAD-4.8,-S.ROAD-.18,pav("#8f8c86","#6f6c67"),.5,.5,.12);            // parking / pas postojowy po drugiej stronie
-  ribbon(-S.ROAD-6.2,-S.ROAD-4.8,red,1,1,.125);                                 // czerwony pas kostki
+  ribbon(-6.3,-S.ROAD-.18,pav("#8f8c86","#6f6c67"),.5,.5,.12);                   // parking / pas postojowy po drugiej stronie (wg zdjęcia z drona ~2,8 m)
+  ribbon(-7.3,-6.3,red,1,1,.125);                                               // czerwony pas kostki za parkingiem
   const signTex=tex(64,64,(x,w,h)=>{x.fillStyle="#1f5fb4";x.fillRect(0,0,w,h);x.fillStyle="#fff";x.beginPath();x.moveTo(32,8);x.lineTo(58,56);x.lineTo(6,56);x.closePath();x.fill();x.fillStyle="#111";x.fillRect(22,44,20,4);x.beginPath();x.arc(32,24,3.5,0,7);x.fill();x.fillRect(30,28,4,12)});
   const lm=Std({color:"#ecebe5",roughness:.7}),flat=(s,o,w,l,ang)=>{const[px,pz]=S.at(s,o),b=new THREE.Mesh(new THREE.BoxGeometry(w,.01,l),lm);b.position.set(px,groundY(px,pz)+.14,pz);b.rotation.y=ang;scene.add(b)};
   const angAt=s=>{const a=S.at(s,0),b=S.at(s+1,0);return Math.atan2(b[0]-a[0],b[1]-a[1])};
-  for(let s=4;s<S.len-4;s+=2.6)flat(s,-S.ROAD-2.5,.1,4.4,angAt(s)+Math.PI/2);                  // linie miejsc postojowych
-  for(const[cx,cz]of[[155.8,53.3],[236.9,90]]){const s0=S.off(cx,cz).s;for(let i=-2;i<=2;i++)flat(s0+i*.9,0,.45,6.2,angAt(s0)+Math.PI/2);  // zebry
+  // odcinki ulicy po stronie parkingu wg zdjęcia z drona (s = metry wzdłuż osi ulicy): pola wyłączone (białe X), zieleńce, czerwona kostka przy przejściach
+  const PARK_X=[[100,104.5],[140,145],[152,157],[226,231]],PARK_GREEN=[[105,110],[114,119],[145.2,147],[150.2,152],[231.2,233],[239,245],[252,262]],
+    PARK_RED=[[147,150.2],[233,239]],PARK_FREE=[[0,45],[110,114],[245,252],[262,400]],PO0=-S.ROAD-.18,PO1=-6.3,PW=PO0-PO1,PM=(PO0+PO1)/2;
+  const inR=(s,R)=>R.some(([a,b])=>s>a-.3&&s<b+.3);
+  for(let s=46;s<S.len-4;s+=2.6)if(!inR(s,PARK_X)&&!inR(s,PARK_GREEN)&&!inR(s,PARK_RED)&&!inR(s,PARK_FREE))flat(s,PM,.1,PW-.2,angAt(s)+Math.PI/2);  // linie miejsc postojowych
+  const line=(s1,o1,s2,o2)=>{const[ax,az]=S.at(s1,o1),[bx,bz]=S.at(s2,o2),L=Math.hypot(bx-ax,bz-az),b=new THREE.Mesh(new THREE.BoxGeometry(.12,.01,L),lm);
+    b.position.set((ax+bx)/2,groundY((ax+bx)/2,(az+bz)/2)+.14,(az+bz)/2);b.rotation.y=Math.atan2(bx-ax,bz-az);scene.add(b)};
+  for(const[a,b]of PARK_X){const o0=PO0-.15,o1=PO1+.15;line(a,o0,b,o0);line(a,o1,b,o1);line(a,o0,a,o1);line(b,o0,b,o1);line(a,o0,b,o1);line(a,o1,b,o0)}   // pola wyłączone z parkowania
+  const grass=Std({color:"#5d8a3a",roughness:.95});
+  for(const[a,b]of PARK_GREEN){const[x,z]=S.at((a+b)/2,PM),m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.2,24),grass);m.scale.set(PW-.1,1,b-a);m.position.set(x,groundY(x,z)+.15,z);m.rotation.y=angAt((a+b)/2);m.receiveShadow=true;scene.add(m)}  // zieleńce
+  for(const[a,b]of PARK_RED)ribbon(PO1,PO0,red,1,1,.13,a,b);  // czerwona kostka przy przejściach
+  for(const s0 of[148.3,235.7]){   // położenie przejść wzdłuż ulicy wg zdjęcia z drona
+    for(let i=-2;i<=2;i++)flat(s0+i*.9,0,.45,6.2,angAt(s0)+Math.PI/2);  // zebry
     for(const o of[S.ROAD+.8,-S.ROAD-.8]){const[px,pz]=S.at(s0+(o>0?2.6:-2.6),o),y=groundY(px,pz);const post=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,2.4,6),Std({color:"#8a8d88",metalness:.5,roughness:.5}));post.position.set(px,y+1.2,pz);scene.add(post);
       const sg=new THREE.Mesh(new THREE.BoxGeometry(.6,.6,.03),[0,0,0,0,1,1].map(f=>new THREE.MeshStandardMaterial({map:f?signTex:null,color:f?"#ffffff":"#1f5fb4",roughness:.5})));sg.position.set(px,y+2.25,pz);sg.rotation.y=angAt(s0);scene.add(sg)}}
 }
