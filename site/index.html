@@ -375,7 +375,7 @@ let HG=null;
 function groundY(x,z){if(!HG)return 0;const fx=Math.max(0,Math.min(HG.nx-1.001,x/HG.step)),fz=Math.max(0,Math.min(HG.nz-1.001,z/HG.step)),i=fx|0,j=fz|0,u=fx-i,v=fz-j,c=HG.cm,n=HG.nx;
   return((c[j*n+i]*(1-u)+c[j*n+i+1]*u)*(1-v)+(c[(j+1)*n+i]*(1-u)+c[(j+1)*n+i+1]*u)*v)/100}
 let ENTR=[],DEFAULT_POINTS=[],IMG={w:265,h:310},FOOT=[],PHOTO=null;
-let GR=[],BYCODE={},PERSONS=[],SECT=[],SITE=[],CENTER={x:130,z:150},FIXYAW={};
+let GR=[],BYCODE={},PERSONS=[],SECT=[],SITE=[],CENTER={x:130,z:150},FIXYAW={},FEAT={};
 
 /* losowość powtarzalna (wygląd pomników, drzewa) */
 let seed=20261018;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -412,6 +412,17 @@ function applyKind(g,k){if(!k)return;const t=k[0],cross=/[+m]/.test(k)||t==="K";
   else if(t==="Z"||t==="K"||t==="M"){g.mound=true;g.coverCol=t==="M"?"#3f8a3c":"#6d5c40";g.shape=cross?3:5}
   if(g.shape===3&&(g.mound||g.frame)){g.headCol="#3b3631";g.h=.95}
   g.noLabel=g.shape===5}
+// cechy odczytane ze zdjęć (cechy.json: "kolor+pomnik", np. "sk"): kolor kamienia i rodzaj pomnika
+const FCOL={s:["#8a8a88",1],j:["#cbc6bc",3],c:["#232426",0],r:["#7a3f38",2],l:["#a9a290",3]};
+function applyFeat(g,f){if(!f||g.old)return;
+  const c=FCOL[f[0]];if(c){g.col=c[0];g.mat=c[1]}
+  const p=f[1];if(!p||p==="-"||g.mound||g.frame)return;
+  if(p==="b"){if(g.kind!=="P"){g.shape=4;g.slab=false;g.noLabel=false}}
+  else if(p==="t"){g.h=.5;g.shape=g.id%2}
+  else if(p==="w"){g.tall=true;g.h=1.5;g.shape=1}
+  else if(p==="p"){g.tall=true;g.h=1.35;g.shape=0}
+  else if(p==="k"){g.shape=3;g.h=.95}
+  else if(p==="h"){g.shape=0;g.h=.8}}
 function loadData(raw){const KD=raw.kinds||{};
   for(const r of raw.g){
     const[code,kw,x,z,yaw0,L,W,ps,photo,hex]=r;const id=GR.length,old=OLD_SECT.has(kw),h=(id*2654435761>>>0)/4294967296;
@@ -424,7 +435,7 @@ function loadData(raw){const KD=raw.kinds||{};
       m=R>G2*1.22&&R>B*1.22&&lum<.6?2:lum<.27?0:lum>.58?3:1;col="#"+hex}
     const g={id,code,kw,nr,x,z,yaw,photo:photo||"",col:col||STONES[m].base,L:Math.max(1.6,Math.min(3,L)),W:Math.max(.8,Math.min(2.6,W)),persons,title,mat:m,
       shape:old?(h*7%1<.5?3:0):Math.floor(h*13%1*3),h:old?1.2+h*7%1*.4:.85+h*5%1*.45,real:(h*31%1)<(old?.05:.2),thuja:false,flowers:!old&&(h*23%1)<.28};
-    applyKind(g,KD[code]);if(POPRAWKI[code])Object.assign(g,POPRAWKI[code]);
+    applyKind(g,KD[code]);applyFeat(g,FEAT[code]);if(POPRAWKI[code])Object.assign(g,POPRAWKI[code]);
     GR.push(g);BYCODE[code]=g;
     for(const p of persons)PERSONS.push({gid:id,full:(p.first+" "+p.last).trim(),born:p.born,died:p.died,n:norm(p.first+" "+p.last),ph:phon(p.first+" "+p.last)});
   }
@@ -858,7 +869,7 @@ function startGL(){
   markerGroup=new THREE.Group();scene.add(markerGroup);
   buildEntrances();GL.ready=true;applyNight();buildMarkers();GR.forEach(setCandle);resize();requestAnimationFrame(loop);
 }
-const headW=g=>g.old?.62:g.shape===3?.75:Math.min(1.5,g.W*.94);
+const headW=g=>g.old||g.tall?.62:g.shape===3?.75:Math.min(1.5,g.W*.94);
 function buildGraves(){
   const mats=STONES.map(s=>new THREE.MeshStandardMaterial({map:canvasTex(256,speckle("#e4e4e4",["#b8b8b8","#ffffff","#9c9c9c","#d0d0d0"],5200,1.4),[1,1]),roughness:s.rough,metalness:0,envMapIntensity:1.3}));
   const slabG=new THREE.BoxGeometry(1,.12,1),curbG=new THREE.BoxGeometry(1,.22,1),coverG=new THREE.BoxGeometry(1,.07,1),plinthG=new THREE.BoxGeometry(1,.22,.36),barG=new THREE.BoxGeometry(1,.2,1),domeG=new THREE.SphereGeometry(1,20,8,0,Math.PI*2,0,Math.PI/2);
@@ -1227,8 +1238,8 @@ function editPanel(){let b=$("editBar");
 onPointsChange();onMemoryChange();initMemory();
 const introP=document.querySelector("#intro p"),introText=introP.textContent;
 introP.textContent="Wczytuję plan cmentarza i listę pochowanych…";$("gates").hidden=true;
-Promise.all([window.__GROBY__?Promise.resolve(window.__GROBY__):fetch("groby.json").then(r=>{if(!r.ok)throw 0;return r.json()}),fetch("rodzaje.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("poprawki_kierunku.json").then(r=>r.ok?r.json():{}).catch(()=>({}))])
-.then(([raw,kinds,fixes])=>{raw.kinds=kinds;FIXYAW=(fixes&&fixes.yaw)||{};
+Promise.all([window.__GROBY__?Promise.resolve(window.__GROBY__):fetch("groby.json").then(r=>{if(!r.ok)throw 0;return r.json()}),fetch("rodzaje.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("poprawki_kierunku.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("cechy.json").then(r=>r.ok?r.json():{}).catch(()=>({}))])
+.then(([raw,kinds,fixes,feats])=>{raw.kinds=kinds;FEAT=feats||{};FIXYAW=(fixes&&fixes.yaw)||{};
   loadData(raw);indexGraves();favRender();
   MB={x0:0,x1:IMG.w,z0:0,z1:IMG.h};SITE_IN=grow(SITE,-2);plantTrees();onPointsChange();
   PHOTO=new Image();PHOTO.onload=()=>{mapCache=null;drawMap()};PHOTO.src="orto.jpg";
