@@ -114,6 +114,8 @@ input,textarea,select{font:inherit;color:var(--fg)}
 .gates .others[hidden]{display:none}
 .navbar{display:flex;align-items:center;gap:12px;margin-top:10px;padding:12px 14px;border-radius:14px;background:var(--accent);color:var(--accent-fg);flex-wrap:wrap}
 .navbar[hidden]{display:none}
+.trip{margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--card,#fff);border:1px solid var(--line);font-size:15px}.trip[hidden]{display:none}
+.trip ol{margin:6px 0 0;padding-left:22px}.trip li{cursor:pointer;padding:2px 0}.trip li.on{font-weight:700;color:var(--accent)}.trip li.ok{text-decoration:line-through;opacity:.6}
 .navbar .arr{font-size:36px;line-height:1;flex:none;width:46px;text-align:center;transition:transform .15s}
 .navbar .nt{flex:1;min-width:150px}.navbar .nt b{display:block;font-size:21px;line-height:1.2}.navbar .nt small{font-size:16px;opacity:.92}
 .navbar .btn{background:rgba(255,255,255,.18);color:inherit;border:1px solid rgba(255,255,255,.45);padding:9px 14px}
@@ -174,6 +176,9 @@ details.svcbox{border-top:1px solid var(--line);padding-top:14px}
 details.svcbox summary{cursor:pointer;font-family:var(--display);font-size:23px;font-weight:700}
 .svc{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
 .svc:first-child{border-top:0}
+.svcOpt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:-4px 0 10px 28px;font-size:14px}
+.svcOpt select{max-width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit;background:#fff}
+.svcOpt input{width:64px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font:inherit}
 .svc input{margin-top:4px;width:18px;height:18px;accent-color:var(--accent)}
 .svc .t{flex:1;min-width:0}.svc .t b{display:block;font-weight:600}.svc .t small{color:var(--muted);font-size:14px}
 .svc .p{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -183,6 +188,10 @@ label.f input,label.f select{display:block;width:100%;font-weight:400;margin-top
 .total{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 10px;padding-top:10px;border-top:1px solid var(--line)}
 .total b{font-family:var(--display);font-size:26px;font-variant-numeric:tabular-nums}
 .err{color:var(--flame);font-size:14px;margin:8px 0 0}
+.ordFor{margin:10px 0 2px;padding:8px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--line);font-size:15px}
+.zgoda{display:flex;gap:8px;align-items:flex-start;font-size:14px;margin-top:12px}.zgoda input{margin-top:3px;width:18px;height:18px;accent-color:var(--accent)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+label.f textarea{display:block;width:100%;font:inherit;font-weight:400;margin-top:4px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);resize:vertical}
 .done{border:1px solid var(--ok);border-radius:8px;padding:10px 12px;margin-top:10px;font-size:15px}
 .done b{color:var(--ok)}
 .photo{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column}
@@ -230,9 +239,11 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
         <div class="gates" id="gates"></div>
       </div>
     </div>
+    <div class="trip" id="trip" hidden></div>
     <div class="navbar" id="nav" hidden role="status" aria-live="polite">
       <div class="arr" id="navArr" aria-hidden="true">▲</div>
       <div class="nt" id="navT"></div>
+      <button class="btn" type="button" id="navNext" hidden>Następny grób ›</button>
       <button class="btn" type="button" id="navOpen">Karta grobu</button>
       <button class="btn" type="button" id="navEnd">Zakończ</button>
     </div>
@@ -315,13 +326,20 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
       <details class="svcbox" id="svcBox">
         <summary>Zadbaj o prawdziwy grób</summary>
         <form id="order" novalidate>
+          <p class="ordFor" id="ordFor"></p>
           <div id="services" style="margin-top:8px"></div>
           <div class="row2">
-            <label class="f" for="date">Termin<input id="date" type="date"></label>
+            <label class="f" for="date">Preferowany termin<input id="date" type="date"></label>
             <label class="f" for="phone">Telefon<input id="phone" type="tel" autocomplete="tel" placeholder="600 100 200"></label>
           </div>
-          <label class="f" for="name">Imię i nazwisko zamawiającego<input id="name" type="text" autocomplete="name"></label>
+          <label class="f" for="name">Imię i nazwisko zamawiającego<input id="name" type="text" autocomplete="name" maxlength="80"></label>
+          <label class="f" for="email">E-mail (nieobowiązkowo – wyślemy potwierdzenie)<input id="email" type="email" autocomplete="email" maxlength="120"></label>
+          <label class="f" for="uwagi">Uwagi (nieobowiązkowo, np. kolor kwiatów)<textarea id="uwagi" rows="2" maxlength="500"></textarea></label>
+          <div class="hp" aria-hidden="true"><label>Strona www<input id="www" type="text" tabindex="-1" autocomplete="off"></label></div>
+          <label class="zgoda" for="zgoda"><input id="zgoda" type="checkbox"><span>Zgadzam się na przetwarzanie moich danych w celu realizacji zamówienia. <a id="privLink" href="#" target="_blank" rel="noopener">Informacja o ochronie danych</a></span></label>
           <div class="total"><span>Razem</span><b id="total">0 zł</b></div>
+          <p class="note" id="minInfo"></p>
+          <p class="note" style="font-size:13px;margin:0 0 10px">Czas realizacji: do 7 dni roboczych od potwierdzenia zamówienia. Przy złej pogodzie (deszcz, mróz, śnieg) termin może się wydłużyć – uprzedzimy o tym telefonicznie.</p>
           <button class="btn wide" type="submit">Zamów usługę</button>
           <p class="err" id="err" hidden></p>
           <div class="done" id="done" hidden></div>
@@ -456,18 +474,35 @@ function loadData(raw){const KD=raw.kinds||{};
 const CANDLE_COLORS={czerwony:"#a3262a",bialy:"#e9e4d8",zloty:"#c9a640",zielony:"#3f7a4a",fioletowy:"#6b3f86"};
 const CANDLE_LABEL={czerwony:"Czerwony",bialy:"Biały",zloty:"Złoty",zielony:"Zielony",fioletowy:"Fioletowy"};
 /* cennik usług (ceny w zł); sprzątanie: cena zależy od wielkości grobu */
-const ORDER_MAIL="";   // adres e-mail, na który przychodzą zamówienia (do uzupełnienia)
-const ORDER_PHONE="";  // telefon kontaktowy (do uzupełnienia)
-const SERV=[{id:"clean",n:"Sprzątanie grobu",d:"Mycie płyty, zamiatanie, wyniesienie starych zniczy i kwiatów",p:70,p2:100},
-  {id:"candle",n:"Zapalenie znicza",d:"Znicz w cenie",p:20},
-  {id:"flowers",n:"Kwiaty na grób",d:"Stroik lub wiązanka w cenie",p:60,od:true},
-  {id:"weed",n:"Odchwaszczanie i porządek wokół grobu",d:"Chwasty, liście, ścieżka przy grobie",p:50},
-  {id:"pack",n:"Pakiet „Wszystkich Świętych”",d:"Sprzątanie + 2 znicze + stroik",p:150},
-  {id:"year",n:"Opieka roczna",d:"Sprzątanie 4 razy w roku + znicz na święta",p:300},
+const ORDER_API="https://cmentarzsiedliszcze.rbitacademy.pl/api/zamowienie.php";   // skrypt PHP przyjmujący zamówienia (hosting Hostido)
+const WPISY_API="https://cmentarzsiedliszcze.rbitacademy.pl/api/wpisy.php";      // wirtualne znicze, kwiaty i wpisy
+const ORDER_PRIV="https://cmentarzsiedliszcze.rbitacademy.pl/prywatnosc.php";       // informacja RODO
+const ORDER_MAIL="zamowieniacmentarz@rbitacademy.pl";   // zapasowo: e-mail, gdy serwer nie odpowiada
+const ORDER_PHONE="";  // telefon kontaktowy (brak – kontakt przez e-mail)
+let MIN_ORDER=50;
+const SERV=[{id:"clean",n:"Sprzątanie grobu",d:"Zamiatanie, przetarcie płyty, wyniesienie starych zniczy i kwiatów",p:100,p2:150},
+  {id:"wash",n:"Dokładne mycie pomnika",d:"Szorowanie płyty i pomnika, usunięcie wosku, mchu i zacieków",p:180,p2:250},
+  {id:"candle",n:"Zapalenie znicza",d:"Znicz w cenie – wybierz rodzaj i liczbę",p:30,q:10,w:[{n:"mały (pali się ok. 1 doby)",p:20},{n:"średni (2–3 doby)",p:30},{n:"duży (5–7 dób)",p:45}]},
+  {id:"flowers",n:"Kwiaty na grób",d:"Wiązanka, stroik lub kwiat w doniczce – w cenie",p:90,q:3,w:[{n:"wiązanka z żywych kwiatów – mała",p:80},{n:"wiązanka z żywych kwiatów – duża",p:130},{n:"stroik sztuczny",p:90},{n:"stroik sztuczny – duży",p:150},{n:"chryzantema w doniczce (sezonowo)",p:60}]},
+  {id:"weed",n:"Odchwaszczanie i porządek wokół grobu",d:"Chwasty, liście, ścieżka przy grobie",p:60},
+  {id:"pack",n:"Pakiet „Wszystkich Świętych”",d:"Sprzątanie + 2 średnie znicze + stroik",p:220},
+  {id:"year",n:"Opieka roczna",d:"Sprzątanie 4 razy w roku + znicz na święta",p:450,p2:600},
   {id:"photo",n:"Zdjęcie grobu po wykonaniu",d:"W cenie każdej usługi – SMS-em lub e-mailem",p:0}];
+// aktualny cennik z panelu zamówień (gdy serwer nie odpowie, zostaje cennik wpisany wyżej)
+const PRICES_API="https://cmentarzsiedliszcze.rbitacademy.pl/api/cennik.php";
+fetch(PRICES_API).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.ok||!Array.isArray(j.uslugi)||!j.uslugi.length)return;if(j.min>=0)MIN_ORDER=+j.min;
+  const photo=SERV.find(s=>s.id==="photo");SERV.length=0;
+  for(const u of j.uslugi){const o={id:String(u.id),n:String(u.n),d:String(u.d||""),p:+u.p};if(u.p2)o.p2=+u.p2;if(u.od)o.od=true;if(u.q>1)o.q=+u.q;if(Array.isArray(u.w)&&u.w.length)o.w=u.w.map(x=>({n:String(x.n),p:+x.p})).filter(x=>x.p>0);if(o.w&&!o.w.length)delete o.w;if(/^[a-z0-9_]+$/.test(o.id)&&o.p>0)SERV.push(o)}
+  if(photo)SERV.push(photo);if(selected!==null)renderServices()}).catch(()=>{});
 const bigGrave=g=>g&&(g.W>1.6||g.persons.length>2);
 const price=s=>s.p2&&selected!==null&&bigGrave(GR[selected])?s.p2:s.p;
-function renderServices(){$("services").innerHTML=SERV.map(s=>`<label class="svc" for="s-${s.id}"><input type="checkbox" id="s-${s.id}" ${s.p?"":"checked disabled"}><span class="t"><b>${s.n}${s.p2&&selected!==null&&bigGrave(GR[selected])?" (grób podwójny/rodzinny)":""}</b><small>${s.d}</small></span><span class="p">${s.p?(s.od?"od ":"")+price(s)+" zł":"gratis"}</span></label>`).join("");$("total").textContent="0 zł"}
+const varIx=s=>s.w?Math.max(0,+(($("v-"+s.id)||{}).value||0)):-1;
+const unit=s=>s.w?s.w[varIx(s)].p:price(s);
+const qty=s=>s.q>1?Math.min(s.q,Math.max(1,parseInt(($("q-"+s.id)||{}).value)||1)):1;
+const lineName=s=>s.n+(s.w?": "+s.w[varIx(s)].n:"")+(qty(s)>1?" × "+qty(s):"");
+const lineSum=s=>unit(s)*qty(s);
+let orderT0=0;
+function renderServices(){if(selected!==null){const g=GR[selected];$("ordFor").innerHTML=`Zamówienie dla grobu <b>${esc(g.code)}</b>${g.title?" – "+esc(g.title):""}`}orderT0=Date.now();$("services").innerHTML=SERV.map(s=>`<label class="svc" for="s-${s.id}"><input type="checkbox" id="s-${s.id}" ${s.p?"":"checked disabled"}><span class="t"><b>${esc(s.n)}${s.p2&&selected!==null&&bigGrave(GR[selected])?" (grób podwójny/rodzinny)":""}</b><small>${esc(s.d)}</small></span><span class="p">${s.w?"od "+Math.min(...s.w.map(x=>x.p))+" zł":s.p?(s.od?"od ":"")+price(s)+" zł":"gratis"}</span></label>${s.w||s.q>1?`<div class="svcOpt">${s.w?`<select id="v-${s.id}" aria-label="Rodzaj – ${esc(s.n)}">${s.w.map((x,i)=>`<option value="${i}">${esc(x.n)} – ${x.p} zł</option>`).join("")}</select>`:""}${s.q>1?`<label>Sztuk <input type="number" id="q-${s.id}" min="1" max="${s.q}" value="1"></label>`:""}</div>`:""}`).join("");$("total").textContent="0 zł";$("minInfo").textContent=MIN_ORDER>0?`Minimalna wartość zamówienia: ${MIN_ORDER} zł.`:""}
 
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -494,7 +529,7 @@ function onMemoryChange(){
   mapCache=null;if(GL.ready)GR.forEach(setCandle);drawMap();if(selected!==null&&!$("modal").hidden)renderGrave();
 }
 function onPointsChange(){
-  $("points").innerHTML=PTS.map((p,i)=>`<li><button type="button" data-i="${i}"><span>${p.type==="wejscie"?"🚪":"📷"} ${esc(p.name)}</span><small>${p.img?(p.pano?"panorama 360°":"zdjęcie"):"bez zdjęcia"}</small></button></li>`).join("")||`<li class="empty">Brak punktów.</li>`;
+  $("points").innerHTML=PTS.map((p,i)=>`<li><button type="button" data-i="${i}"><span>${p.type==="wejscie"?"🚪":"📷"} ${esc(p.name)}</span><small>${p.img?(p.pano?"panorama 360°":"zdjęcie"):""}</small></button></li>`).join("")||`<li class="empty">Brak punktów.</li>`;
   $("points").querySelectorAll("button").forEach(b=>b.onclick=()=>openPoint(PTS[+b.dataset.i]));
   const ent=PTS.filter(p=>p.type==="wejscie");
   $("tGate").innerHTML=`<option value="">Wejścia ▾</option>`+ent.map(p=>`<option value="${PTS.indexOf(p)}">${esc(p.name)}</option>`).join("");
@@ -506,8 +541,15 @@ function onPointsChange(){
   if($("gMore"))$("gMore").onclick=()=>{const o=$("gOthers"),open=o.hidden;o.hidden=!open;$("gMore").setAttribute("aria-expanded",open);$("gMore").textContent=open?"Inne wejście ▴":"Inne wejście ▾"};
   if(GL.ready)buildMarkers();mapCache=null;drawMap();
 }
+// poza artefaktem (GitHub Pages) znicze, kwiaty i wpisy zapisuje serwer
+let serverMem=false;
+async function initServerMemory(){
+  localOnly=true;
+  try{const j=await(await fetch(WPISY_API)).json();if(!j.ok)return;serverMem=true;
+    ZN=j.znicze.filter(z=>BYCODE[z.g]).concat(ZN);WP=j.wpisy.filter(w=>BYCODE[w.g]).concat(WP);onMemoryChange()}catch(e){}
+}
 async function initMemory(){
-  if(!window.claude||!claude.use){localOnly=true;return}
+  if(!window.claude||!claude.use)return initServerMemory();
   try{[db,user]=await Promise.all([claude.use("db"),claude.use("user")])}catch(e){db=null}
   if(user){isOwner=await user.isOwner();canEdit=await user.canEdit()}
   try{assets=await claude.use("assets")}catch(e){assets=null}
@@ -523,14 +565,17 @@ async function initMemory(){
       :`<tr><td colspan="4" class="empty">Brak zamówień.</td></tr>`},()=>{});}
 }
 async function save(col,data){data.t=Date.now();
+  if(serverMem){try{const j=await(await fetch(WPISY_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"wpis",...data})})).json();
+    if(j.ok){if(j.czeka)return"czeka";(col===COL_Z?ZN:WP).unshift(data);onMemoryChange();return true}}catch(e){}}
   if(db&&!localOnly){try{await db.collection(col).add(data);return true}catch(e){localOnly=true}}
   (col===COL_Z?ZN:WP).unshift(data);onMemoryChange();return false}
-function savedNote(ok){const n=$("mSaved");n.hidden=false;n.textContent=ok?"Zapisane. Widzą to wszyscy odwiedzający.":"Zapisane tylko w tym oknie. Na stałe zapisuje się u osób, którym udostępnisz stronę."}
+function savedNote(ok){const n=$("mSaved");n.hidden=false;n.textContent=ok==="czeka"?"Dziękujemy. Wpis pojawi się po zatwierdzeniu.":ok?"Zapisane. Widzą to wszyscy odwiedzający.":"Nie udało się zapisać na serwerze – widać to tylko w tym oknie."}
 
 /* ============ GRÓB ============ */
 $("mColors").innerHTML=Object.keys(CANDLE_COLORS).map((k,i)=>`<label><input type="radio" name="cc" value="${k}" ${i?"":"checked"}><i style="background:${CANDLE_COLORS[k]}"></i>${CANDLE_LABEL[k]}</label>`).join("");
 const picked=()=>SERV.filter(s=>$("s-"+s.id).checked&&s.p);
-$("services").addEventListener("change",()=>{$("total").textContent=picked().reduce((a,s)=>a+price(s),0)+" zł"});
+const updTotal=e=>{const t=e&&e.target;if(t&&/^(v|q)-/.test(t.id)){const c=$("s-"+t.id.slice(2));if(c)c.checked=true}$("total").textContent=picked().reduce((a,s)=>a+lineSum(s),0)+" zł"};
+$("services").addEventListener("change",updTotal);$("services").addEventListener("input",updTotal);
 try{const t=new Date();t.setDate(t.getDate()+2);$("date").value=t.toISOString().slice(0,10)}catch(e){}
 function renderGrave(){
   const g=GR[selected];
@@ -558,14 +603,32 @@ function navWord(rel){const a=Math.abs(rel);return a<.4?"idź prosto":a<1.25?(re
 function navUpdate(){if(nav===null)return;const g=GR[nav],dx=g.x-player.x,dz=g.z-player.z,d=Math.hypot(dx,dz),here=d<6;
   let rel=Math.atan2(-dx,-dz)-player.yaw;rel=Math.atan2(Math.sin(rel),Math.cos(rel));
   const arr=$("navArr");arr.textContent=here?"✓":"▲";arr.style.transform=here?"none":`rotate(${-rel}rad)`;
-  $("navT").innerHTML=`<b>${here?"Jesteś przy grobie":"Do grobu: "+Math.round(d)+" m"}</b><small>Grób ${esc(g.code)}, kwatera ${esc(g.kw)}${here?"":" · "+navWord(rel)}${gps.on&&gps.fix?" · GPS ±"+Math.round(gps.acc)+" m":""}</small>`;
+  $("navT").innerHTML=`<b>${TRIP?`${TRIP.i+1}/${TRIP.ids.length}: `:""}${here?"Jesteś przy grobie":"Do grobu: "+Math.round(d)+" m"}</b><small>Grób ${esc(g.code)}, kwatera ${esc(g.kw)}${here?"":" · "+navWord(rel)}${gps.on&&gps.fix?" · GPS ±"+Math.round(gps.acc)+" m":""}</small>`;
   if(here&&beam)beam.visible=false}
 function startNav(id){const g=GR[id];nav=id;selected=id;highlight();
   if(beam){beam.position.set(g.x,groundY(g.x,g.z)+35,g.z);beam.visible=true}
   $("nav").hidden=false;
   if(mode==="intro"){const e=PTS.find(p=>p.type==="wejscie"&&/główna/i.test(p.name))||PTS.find(p=>p.type==="wejscie");if(e)flyToPoint(e)}
   navUpdate();drawMap()}
-function endNav(){nav=null;$("nav").hidden=true;if(beam)beam.visible=false;drawMap()}
+function endNav(){nav=null;$("nav").hidden=true;if(beam)beam.visible=false;if(TRIP){TRIP=null;$("trip").hidden=true;$("navNext").hidden=true}drawMap()}
+/* ---- Trasa dnia: kilka grobów w najkrótszej kolejności (link z panelu zamówień: #trasa=IX/160,III/12) ---- */
+let TRIP=null;
+function tripStart(){const e=PTS.find(p=>p.type==="wejscie"&&/główna/i.test(p.name))||PTS.find(p=>p.type==="wejscie");
+  return gps.on&&gps.fix?{x:player.x,z:player.z,name:"Twoja pozycja"}:e?{x:e.x,z:e.z,name:e.name}:{x:player.x,z:player.z,name:"start"}}
+function tripOrder(ids,st){const P=ids.map(i=>GR[i]),n=P.length,D=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  const len=o=>o.reduce((a,k,j)=>a+D(j?P[o[j-1]]:st,P[k]),0);let best=[...Array(n).keys()];
+  if(n<=8){let bl=len(best);const perm=(a,k)=>{if(k===n){const l=len(a);if(l<bl){bl=l;best=a.slice()}return}for(let i=k;i<n;i++){[a[k],a[i]]=[a[i],a[k]];perm(a,k+1);[a[k],a[i]]=[a[i],a[k]]}};perm(best.slice(),0)}
+  else{const left=new Set(best);best=[];let cur=st;while(left.size){let b=-1,bd=1e9;for(const k of left){const d=D(cur,P[k]);if(d<bd){bd=d;b=k}}best.push(b);left.delete(b);cur=P[b]}
+    let imp=true;while(imp){imp=false;for(let i=0;i<n-1;i++)for(let j=i+1;j<n;j++){const o=best.slice(0,i).concat(best.slice(i,j+1).reverse(),best.slice(j+1));if(len(o)<len(best)-0.01){best=o;imp=true}}}}
+  return{ids:best.map(k=>ids[k]),len:Math.round(len(best))}}
+function tripRender(){if(!TRIP)return;const t=TRIP;$("trip").innerHTML=`<b>Trasa: ${t.ids.length} ${t.ids.length===1?"grób":t.ids.length<5?"groby":"grobów"}, ok. ${t.len} m</b> <small>(start: ${esc(t.start.name)})</small>${t.miss.length?`<div class="err">Nie znaleziono na planie: ${esc(t.miss.join(", "))}</div>`:""}<ol>${t.ids.map((id,i)=>`<li data-i="${i}" class="${i===t.i?"on":i<t.i?"ok":""}">${esc(GR[id].code)} · kwatera ${esc(GR[id].kw)}${GR[id].title?" – "+esc(GR[id].title):""}</li>`).join("")}</ol>`;
+  $("trip").hidden=false;$("navNext").hidden=t.i>=t.ids.length-1}
+function tripGo(i){if(!TRIP)return;TRIP.i=i;const t=TRIP;nav=null;startNav(t.ids[i]);TRIP=t;tripRender()}
+function startTrip(codes){const ids=[],miss=[];for(const c of codes){const g=BYCODE[c];if(g){if(!ids.includes(g.id))ids.push(g.id)}else if(c)miss.push(c)}
+  if(!ids.length){showTip("Nie znaleziono grobów z trasy: "+miss.join(", "));return}
+  const st=tripStart(),o=tripOrder(ids,st);TRIP={ids:o.ids,len:o.len,i:0,start:st,miss};tripGo(0)}
+$("trip").addEventListener("click",e=>{const li=e.target.closest("li[data-i]");if(li)tripGo(+li.dataset.i)});
+$("navNext").onclick=()=>{if(TRIP&&TRIP.i<TRIP.ids.length-1)tripGo(TRIP.i+1)};
 $("bGuide").onclick=()=>{const id=selected;closeGrave();startNav(id)};
 /* ---- GPS: pozycja z telefonu na planie cmentarza (te same stałe co w scripts/update.py) ---- */
 const gps={on:false,fix:false,x:0,z:0,acc:0,id:null};let compass=false,tipT=0;
@@ -625,18 +688,28 @@ $("bCandle").onclick=async()=>{const c=(document.querySelector('input[name="cc"]
 $("bFlower").onclick=async()=>savedNote(await save(COL_Z,{g:GR[selected].code,kind:"kwiaty"}));
 $("bWpis").onclick=async()=>{const text=$("wText").value.trim();if(!text){$("wText").focus();return}
   const ok=await save(COL_W,{g:GR[selected].code,text:text.slice(0,400),name:$("wName").value.trim().slice(0,40)});$("wText").value="";savedNote(ok)};
+$("privLink").href=ORDER_PRIV;
 $("order").addEventListener("submit",async e=>{e.preventDefault();
-  const svc=picked();let m="";
-  if(!svc.length)m="Zaznacz przynajmniej jedną usługę.";else if(!$("date").value)m="Podaj termin.";else if(!$("name").value.trim())m="Wpisz imię i nazwisko.";else if($("phone").value.replace(/\D/g,"").length<9)m="Wpisz numer telefonu (9 cyfr).";
-  if(m){$("err").textContent=m;$("err").hidden=false;return}$("err").hidden=true;
-  const g=GR[selected],sum=svc.reduce((a,s)=>a+price(s),0);
-  const o={g:g.code,who:g.title.slice(0,120),svc:svc.map(s=>s.n+" – "+price(s)+" zł"),sum,date:$("date").value,name:$("name").value.trim().slice(0,60),phone:$("phone").value.trim().slice(0,20),t:Date.now()};
-  const d=new Date(o.date).toLocaleDateString("pl-PL",{day:"numeric",month:"long"});
-  const txt=`Zamówienie usługi – cmentarz parafialny w Siedliszczu\n\nGrób: ${g.code} (kwatera ${g.kw})\nPochowani: ${o.who}\nUsługi:\n- ${o.svc.join("\n- ")}\n+ zdjęcie grobu po wykonaniu (gratis)\nRazem: ${sum} zł\nTermin: ${d}\n\nZamawiający: ${o.name}\nTelefon: ${o.phone}`;
-  if(ORDER_MAIL){location.href="mailto:"+ORDER_MAIL+"?subject="+encodeURIComponent("Zamówienie – grób "+g.code)+"&body="+encodeURIComponent(txt);
-    $("done").innerHTML=`<b>Otworzyła się poczta z gotowym zamówieniem</b><br>Wyślij wiadomość – zadzwonimy, żeby potwierdzić termin i płatność.${ORDER_PHONE?` Możesz też zadzwonić: <a href="tel:${ORDER_PHONE.replace(/\s/g,"")}">${esc(ORDER_PHONE)}</a>.`:""}`}
-  else $("done").innerHTML=`<b>Zamawianie online rusza wkrótce</b><br>${esc(o.svc.join(", "))} · grób ${esc(g.code)}, ${d}. Razem ${sum} zł.${ORDER_PHONE?` Zadzwoń: <a href="tel:${ORDER_PHONE.replace(/\s/g,"")}">${esc(ORDER_PHONE)}</a>.`:""}`;
-  $("done").hidden=false});
+  const svc=picked(),em=$("email").value.trim(),showErr=t=>{$("err").textContent=t;$("err").hidden=false};let m="";
+  if(!svc.length)m="Zaznacz przynajmniej jedną usługę.";else if(!$("date").value)m="Podaj termin.";else if($("date").value<new Date().toISOString().slice(0,10))m="Termin nie może być w przeszłości.";
+  else if($("name").value.trim().length<3)m="Wpisz imię i nazwisko.";else if($("phone").value.replace(/\D/g,"").length<9)m="Wpisz numer telefonu (9 cyfr).";
+  else if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))m="Wpisz poprawny e-mail albo zostaw to pole puste.";else if(!$("zgoda").checked)m="Zaznacz zgodę na przetwarzanie danych.";
+  if(!m&&svc.reduce((a,s)=>a+lineSum(s),0)<MIN_ORDER)m=`Minimalna wartość zamówienia to ${MIN_ORDER} zł – dodaj coś jeszcze.`;
+  if(m){showErr(m);return}$("err").hidden=true;$("done").hidden=true;
+  const g=GR[selected],sum=svc.reduce((a,s)=>a+lineSum(s),0),d=new Date($("date").value).toLocaleDateString("pl-PL",{day:"numeric",month:"long",year:"numeric"});
+  const body={grob:g.code,pochowani:g.title.slice(0,200),uslugi:svc.map(s=>{const o={id:s.id,cena:unit(s),ilosc:qty(s)};if(s.w)o.wariant=varIx(s);return o}),termin:$("date").value,imie:$("name").value.trim().slice(0,80),
+    telefon:$("phone").value.trim().slice(0,20),email:em.slice(0,120),uwagi:$("uwagi").value.trim().slice(0,500),zgoda:true,www:$("www").value,czas:Date.now()-orderT0};
+  const btn=$("order").querySelector('button[type="submit"]');btn.disabled=true;btn.textContent="Wysyłam…";
+  let r=null,j=null;
+  try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);r=await fetch(ORDER_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ac.signal});clearTimeout(tm);j=await r.json().catch(()=>null)}catch(err){r=null}
+  btn.disabled=false;btn.textContent="Zamów usługę";
+  if(r&&j&&j.ok){$("done").innerHTML=`<b>Dziękujemy! Przyjęliśmy zamówienie${j.nr?" nr "+j.nr:""}</b><br>${esc(svc.map(lineName).join(", "))} · grób ${esc(g.code)}, ${d}. Razem ${sum} zł.<br>Skontaktujemy się telefonicznie, żeby potwierdzić termin i płatność. Czas realizacji: do 7 dni roboczych (przy złej pogodzie może się wydłużyć).${j.platnosc?`<br><br>${esc(j.platnosc.trim()).replace(/\n/g,"<br>")}<br><br>`:""}${j.potwierdzenie?" Potwierdzenie wysłaliśmy na "+esc(em)+".":""}`;
+    $("done").hidden=false;["name","phone","email","uwagi"].forEach(k=>$(k).value="");$("zgoda").checked=false;return}
+  if(r&&j&&!j.ok&&r.status>=400&&r.status<500){showErr(j.blad||"Sprawdź dane i spróbuj ponownie.");return}
+  // serwer nie odpowiada – zapasowo gotowa wiadomość e-mail
+  const txt=`Zamówienie usługi – cmentarz parafialny w Siedliszczu\n\nGrób: ${g.code} (kwatera ${g.kw})\nPochowani: ${g.title}\nUsługi:\n- ${svc.map(s=>lineName(s)+" – "+lineSum(s)+" zł").join("\n- ")}\n+ zdjęcie grobu po wykonaniu (gratis)\nRazem: ${sum} zł\nTermin: ${d}\n${body.uwagi?"Uwagi: "+body.uwagi+"\n":""}\nZamawiający: ${body.imie}\nTelefon: ${body.telefon}${em?"\nE-mail: "+em:""}`;
+  location.href="mailto:"+ORDER_MAIL+"?subject="+encodeURIComponent("Zamówienie – grób "+g.code)+"&body="+encodeURIComponent(txt);
+  $("done").innerHTML=`<b>Nie udało się połączyć z serwerem zamówień</b><br>Otworzyła się poczta z gotowym zamówieniem – wyślij wiadomość albo napisz na <a href="mailto:${ORDER_MAIL}">${ORDER_MAIL}</a>.`;$("done").hidden=false});
 
 /* ============ WYSZUKIWARKA ============ */
 /* zapis „na słuch”: ó=u, rz=ż=z, ch=h, y=i, w=v – żeby literówki typu Kowalcyk/Lukasz/Zukowski też znajdowały */
@@ -747,6 +820,10 @@ function mapDraw(cv,full){
   ctx.drawImage(mapStatic(cv,full),0,0);
   if(selected!==null){const g=GR[selected],[c,d]=P(g.x,g.z);ctx.strokeStyle="#c27a12";ctx.lineWidth=3;ctx.beginPath();ctx.arc(c,d,Math.max(8,s*3),0,7);ctx.stroke()}
   if(nav!==null&&mode!=="intro"){const g=GR[nav],[a,b]=P(player.x,player.z),[c2,d2]=P(g.x,g.z);ctx.save();ctx.setLineDash([10,8]);ctx.strokeStyle="#e0861a";ctx.lineWidth=full?4:3;ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c2,d2);ctx.stroke();ctx.restore()}
+  if(TRIP){ctx.save();ctx.strokeStyle="#7a3fb0";ctx.lineWidth=full?3:2;ctx.setLineDash([6,6]);ctx.beginPath();const[x0,y0]=P(TRIP.start.x,TRIP.start.z);ctx.moveTo(x0,y0);for(const id of TRIP.ids){const[a,b]=P(GR[id].x,GR[id].z);ctx.lineTo(a,b)}ctx.stroke();ctx.setLineDash([]);
+    const r=full?Math.max(9,s*2.8):6;ctx.font=`700 ${Math.round(r*1.2)}px Arial, sans-serif`;ctx.textAlign="center";ctx.textBaseline="middle";
+    TRIP.ids.forEach((id,i)=>{const[a,b]=P(GR[id].x,GR[id].z);ctx.fillStyle=i<TRIP.i?"#9a9a9a":i===TRIP.i?"#e0861a":"#7a3fb0";ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(a,b,r,0,7);ctx.fill();ctx.stroke();if(full){ctx.fillStyle="#fff";ctx.fillText(String(i+1),a,b+1)}});
+    ctx.textBaseline="alphabetic";ctx.restore()}
   for(const p of PTS){const[a,c]=P(p.x,p.z),r=full?Math.max(8,s*2.6):5;ctx.fillStyle=p.type==="wejscie"?"#2f4a3e":"#b8690c";ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(a,c,r,0,7);ctx.fill();ctx.stroke()}
   if(full){ctx.textAlign="center";const ink="#2b332d";ctx.font=`600 ${Math.max(11,Math.round(s*2.4))}px "Source Sans 3", Arial, sans-serif`;
     ctx.textAlign="left";ctx.textBaseline="middle";const fh=Math.max(16,s*3);
@@ -1275,6 +1352,8 @@ Promise.all([window.__GROBY__?Promise.resolve(window.__GROBY__):fetch("groby.jso
   onMemoryChange();$("q").dispatchEvent(new Event("input"));
   const hm=/^#g=(.+)$/.exec(location.hash),hg=hm&&BYCODE[decodeURIComponent(hm[1])];
   if(hg&&!EDIT){$("intro").classList.add("out");$("hud").hidden=false;setView(true);openGrave(hg.id)}
+  const ht=/^#trasa=(.+)$/.exec(location.hash);
+  if(ht&&!EDIT){$("intro").classList.add("out");$("hud").hidden=false;setView(true);startTrip(ht[1].split(",").map(c=>decodeURIComponent(c).trim()).slice(0,30));setView(true)}
   if(EDIT){PTS=[];onPointsChange();$("intro").classList.add("out");$("hud").hidden=false;setView(true);showTip("Tryb zaznaczania wejść: kliknij na mapie każde prawdziwe wejście");editPanel()}
 })
 .catch(()=>{introP.textContent="Nie udało się wczytać planu cmentarza. Odśwież stronę."});
