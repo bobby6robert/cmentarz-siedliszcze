@@ -150,6 +150,7 @@ input,textarea,select{font:inherit;color:var(--fg)}
 .ann h2{margin:0 90px 8px 0}
 .ann-list{list-style:none;margin:12px 0 0;padding:0}
 .ann-list .day{font-weight:700;margin:16px 0 6px}
+.ann-list ul{list-style:none;margin:8px 0 0;padding:0}.dzien{margin-bottom:8px}.dzien summary{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;border:1px solid var(--accent);border-radius:10px;cursor:pointer;font-weight:600}.dzien summary::after{content:"▾"}.dzien[open] summary::after{content:"▴"}.dzien summary span{flex:1}.dzien summary span::first-letter{text-transform:uppercase}
 .ann-list .os{background:var(--surface-2);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .ann-list small{display:block;color:var(--muted);font-size:14px;margin:2px 0 8px}
 .ann-list .btns{margin:0}
@@ -318,7 +319,7 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
   <div class="sheet ann">
     <button class="close" id="annClose" type="button">Zamknij</button>
     <h2 id="annTitle">Najbliższe rocznice</h2>
-    <p class="note">Rocznice śmierci w ciągu 7 dni. Zapal wirtualny znicz albo wybierz grób, żeby zamówić prawdziwy.</p>
+    <p class="note">Rocznice śmierci w ciągu 7 dni. Kliknij dzień, żeby zobaczyć listę. Zapal wirtualny znicz albo wybierz grób, żeby zamówić prawdziwy.</p>
     <ul class="ann-list" id="annList"></ul>
   </div>
 </div>
@@ -389,12 +390,14 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
           <label class="f" for="email">E-mail (nieobowiązkowo – wyślemy potwierdzenie)<input id="email" type="email" autocomplete="email" maxlength="120"></label>
           <label class="f" for="uwagi">Uwagi (nieobowiązkowo, np. kolor kwiatów)<textarea id="uwagi" rows="2" maxlength="500"></textarea></label>
           <div class="hp" aria-hidden="true"><label>Strona www<input id="www" type="text" tabindex="-1" autocomplete="off"></label></div>
-          <label class="zgoda" for="zgoda"><input id="zgoda" type="checkbox"><span>Zgadzam się na przetwarzanie moich danych w celu realizacji zamówienia. <a id="privLink" href="#" target="_blank" rel="noopener">Informacja o ochronie danych</a></span></label>
+          <label class="zgoda" for="zgoda"><input id="zgoda" type="checkbox"><span>Akceptuję <a id="regLink" href="#" target="_blank" rel="noopener">regulamin zamówień</a> i mogę zlecić prace przy tym grobie.</span></label>
+          <label class="zgoda" for="start14" id="startBox"><input id="start14" type="checkbox"><span>Żądam rozpoczęcia usługi przed upływem 14 dni na odstąpienie od umowy. Wiem, że po jej pełnym wykonaniu stracę to prawo, a przy odstąpieniu w trakcie zapłacę za część wykonaną.</span></label>
+          <p class="note" style="font-size:13px">Jak przetwarzamy dane: <a id="privLink" href="#" target="_blank" rel="noopener">informacja o ochronie danych</a>.</p>
           <label class="zgoda" for="odn" id="odnBox" style="display:none"><input id="odn" type="checkbox"><span>Chcę dostać jeden e-mail z propozycją przedłużenia opieki rocznej, zanim się skończy (nieobowiązkowo).</span></label>
           <div class="total"><span>Razem</span><b id="total">0 zł</b></div>
           <p class="note" id="minInfo"></p>
           <p class="note" style="font-size:13px;margin:0 0 10px">Czas realizacji: do 7 dni roboczych od potwierdzenia zamówienia. Przy złej pogodzie (deszcz, mróz, śnieg) termin może się wydłużyć – uprzedzimy o tym telefonicznie, SMS-em lub mailowo.</p>
-          <button class="btn wide" type="submit">Zamów usługę</button>
+          <button class="btn wide" type="submit">Zamawiam z obowiązkiem zapłaty</button>
           <p class="err" id="err" hidden></p>
           <div class="done" id="done" hidden></div>
         </form>
@@ -635,9 +638,11 @@ function annList(){const out=[],now=new Date(),today=new Date(now.getFullYear(),
     if(za<7&&lat>0)out.push({g,p,d,za,lat})}
   return out.sort((a,b)=>a.za-b.za||a.p.last.localeCompare(b.p.last,"pl"))}
 const annLit=new Set();
-function openAnn(){const l=annList();let day=-1;
-  $("annList").innerHTML=l.length?l.map((r,i)=>{const h=r.za===day?"":`<li class="day">${r.za===0?"Dzisiaj":r.za===1?"Jutro":esc(r.d.toLocaleDateString("pl-PL",{weekday:"long",day:"numeric",month:"long"}))}</li>`;day=r.za;const lit=annLit.has(r.g.code);
-    return h+`<li class="os"><b>${esc((r.p.first+" "+r.p.last).trim())}</b><small>zm. ${esc(fmtDate(r.p.died))} · ${r.lat}. rocznica · grób ${esc(r.g.code)}</small><div class="btns"><button class="btn" type="button" data-z="${i}" ${lit?"disabled":""}>${lit?"Znicz zapalony":"🕯 Zapal znicz"}</button><button class="btn ghost" type="button" data-g="${i}">Zobacz grób</button></div></li>`}).join("")
+function openAnn(){const l=annList(),dni=[];
+  l.forEach((r,i)=>{if(!dni[r.za])dni[r.za]={r,os:[]};const lit=annLit.has(r.g.code);
+    dni[r.za].os.push(`<li class="os"><b>${esc((r.p.first+" "+r.p.last).trim())}</b><small>zm. ${esc(fmtDate(r.p.died))} · ${r.lat}. rocznica · grób ${esc(r.g.code)}</small><div class="btns"><button class="btn" type="button" data-z="${i}" ${lit?"disabled":""}>${lit?"Znicz zapalony":"🕯 Zapal znicz"}</button><button class="btn ghost" type="button" data-g="${i}">Zobacz grób</button></div></li>`)});
+  $("annList").innerHTML=l.length?dni.map((d,za)=>{if(!d)return"";const data=d.r.d.toLocaleDateString("pl-PL",{weekday:"long",day:"numeric",month:"long"});
+    return`<li><details class="dzien"><summary><span>${za===0?"Dzisiaj, ":za===1?"Jutro, ":""}${esc(data)}</span><b>${d.os.length}</b></summary><ul>${d.os.join("")}</ul></details></li>`}).join("")
     :`<li class="empty">W najbliższych 7 dniach nie ma rocznic.</li>`;
   $("annList").querySelectorAll("[data-z]").forEach(b=>b.onclick=async()=>{const code=l[b.dataset.z].g.code;b.disabled=true;b.textContent="Zapalam…";
     const ok=await save(COL_Z,{g:code,kind:"znicz",c:"czerwony"});annLit.add(code);
@@ -814,22 +819,25 @@ $("bFlower").onclick=async()=>savedNote(await save(COL_Z,{g:GR[selected].code,ki
 $("bWpis").onclick=async()=>{const text=$("wText").value.trim();if(!text){$("wText").focus();return}
   const ok=await save(COL_W,{g:GR[selected].code,text:text.slice(0,400),name:$("wName").value.trim().slice(0,40)});$("wText").value="";savedNote(ok)};
 $("privLink").href=ORDER_PRIV;
+$("regLink").href=ORDER_PRIV.replace("prywatnosc.php","regulamin.php");
+// termin w ciągu 3 tygodni = usługa przed upływem 14 dni na odstąpienie (ta sama granica co w zamowienie.php)
+const wczesnyTermin=()=>!$("date").value||(new Date($("date").value)-Date.now())/864e5<=21;
 $("order").addEventListener("submit",async e=>{e.preventDefault();
   const svc=picked(),em=$("email").value.trim(),showErr=t=>{$("err").textContent=t;$("err").hidden=false};let m="";
   if(!svc.length)m="Zaznacz przynajmniej jedną usługę.";else if(!$("date").value)m="Podaj termin.";else if($("date").value<new Date().toISOString().slice(0,10))m="Termin nie może być w przeszłości.";
   else if($("name").value.trim().length<3)m="Wpisz imię i nazwisko.";else if($("phone").value.replace(/\D/g,"").length<9)m="Wpisz numer telefonu (9 cyfr).";
-  else if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))m="Wpisz poprawny e-mail albo zostaw to pole puste.";else if(!$("zgoda").checked)m="Zaznacz zgodę na przetwarzanie danych.";
+  else if(em&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))m="Wpisz poprawny e-mail albo zostaw to pole puste.";else if(!$("zgoda").checked)m="Zaakceptuj regulamin.";else if(wczesnyTermin()&&!$("start14").checked)m="Zaznacz żądanie rozpoczęcia usługi przed upływem 14 dni albo wybierz termin za ponad 3 tygodnie.";
   if(!m&&svc.reduce((a,s)=>a+lineSum(s),0)<MIN_ORDER)m=`Minimalna wartość zamówienia to ${MIN_ORDER} zł – dodaj coś jeszcze.`;
   if(m){showErr(m);return}$("err").hidden=true;$("done").hidden=true;
   const g=GR[selected],sum=svc.reduce((a,s)=>a+lineSum(s),0),d=new Date($("date").value).toLocaleDateString("pl-PL",{day:"numeric",month:"long",year:"numeric"});
   const body={grob:g.code,pochowani:g.title.slice(0,200),uslugi:svc.map(s=>{const o={id:s.id,cena:unit(s),ilosc:qty(s)};if(s.w)o.wariant=varIx(s);return o}),termin:$("date").value,imie:$("name").value.trim().slice(0,80),
-    telefon:$("phone").value.trim().slice(0,20),email:em.slice(0,120),uwagi:$("uwagi").value.trim().slice(0,500),zgoda:true,odnowienie:$("odn").checked,www:$("www").value,czas:Date.now()-orderT0};
+    telefon:$("phone").value.trim().slice(0,20),email:em.slice(0,120),uwagi:$("uwagi").value.trim().slice(0,500),zgoda:true,regulamin:true,start14:$("start14").checked,odnowienie:$("odn").checked,www:$("www").value,czas:Date.now()-orderT0};
   const btn=$("order").querySelector('button[type="submit"]');btn.disabled=true;btn.textContent="Wysyłam…";
   let r=null,j=null;
   try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);r=await fetch(ORDER_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ac.signal});clearTimeout(tm);j=await r.json().catch(()=>null)}catch(err){r=null}
-  btn.disabled=false;btn.textContent="Zamów usługę";
-  if(r&&j&&j.ok){$("done").innerHTML=`<b>Dziękujemy! Przyjęliśmy zamówienie${j.nr?" nr "+j.nr:""}</b><br>${esc(svc.map(lineName).join(", "))} · grób ${esc(g.code)}, ${d}. Razem ${sum} zł.<br>Skontaktujemy się telefonicznie, żeby potwierdzić termin i płatność. Czas realizacji: do 7 dni roboczych (przy złej pogodzie może się wydłużyć).${j.platnosc?`<br><br>${esc(j.platnosc.trim()).replace(/\n/g,"<br>")}<br><br>`:""}${j.potwierdzenie?" Potwierdzenie wysłaliśmy na "+esc(em)+".":""}`;
-    $("done").hidden=false;["name","phone","email","uwagi"].forEach(k=>$(k).value="");$("zgoda").checked=false;return}
+  btn.disabled=false;btn.textContent="Zamawiam z obowiązkiem zapłaty";
+  if(r&&j&&j.ok){$("done").innerHTML=`<b>Dziękujemy! Otrzymaliśmy zamówienie${j.nr?" nr "+j.nr:""}</b><br>${esc(svc.map(lineName).join(", "))} · grób ${esc(g.code)}, ${d}. Razem ${sum} zł.<br>Skontaktujemy się telefonicznie, żeby potwierdzić termin i płatność. Czas realizacji: do 7 dni roboczych (przy złej pogodzie może się wydłużyć).${j.platnosc?`<br><br>${esc(j.platnosc.trim()).replace(/\n/g,"<br>")}<br><br>`:""}${j.potwierdzenie?" Potwierdzenie wysłaliśmy na "+esc(em)+".":""}`;
+    $("done").hidden=false;["name","phone","email","uwagi"].forEach(k=>$(k).value="");$("zgoda").checked=false;$("start14").checked=false;return}
   if(r&&j&&!j.ok&&r.status>=400&&r.status<500){showErr(j.blad||"Sprawdź dane i spróbuj ponownie.");return}
   // serwer nie odpowiada – zapasowo gotowa wiadomość e-mail
   const txt=`Zamówienie usługi – cmentarz parafialny w Siedliszczu\n\nGrób: ${g.code} (kwatera ${g.kw})\nPochowani: ${g.title}\nUsługi:\n- ${svc.map(s=>lineName(s)+" – "+lineSum(s)+" zł").join("\n- ")}\n+ zdjęcie grobu po wykonaniu (gratis)\nRazem: ${sum} zł\nTermin: ${d}\n${body.uwagi?"Uwagi: "+body.uwagi+"\n":""}\nZamawiający: ${body.imie}\nTelefon: ${body.telefon}${em?"\nE-mail: "+em:""}`;
