@@ -323,6 +323,15 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
         <button class="btn" type="button" id="bWpis" style="margin-top:8px">Dodaj wpis</button>
         <ul class="wpisy" id="mWpisy"></ul>
       </div>
+      <details class="svcbox" id="remBox" hidden>
+        <summary>Przypomnij mi o rocznicy</summary>
+        <label class="f" for="remWho">Osoba<select class="inp" id="remWho"></select></label>
+        <label class="f" for="remMail">E-mail<input id="remMail" type="email" autocomplete="email" maxlength="120"></label>
+        <div class="hp" aria-hidden="true"><label>Strona www<input id="remWww" type="text" tabindex="-1" autocomplete="off"></label></div>
+        <label class="zgoda" for="remOk"><input id="remOk" type="checkbox"><span>Zgadzam się na e-mail z przypomnieniem o rocznicy, z możliwością zamówienia znicza lub kwiatów. Zgodę można cofnąć w każdym mailu. Administrator danych, cel i moje prawa: <a id="remPriv" href="#" target="_blank" rel="noopener">informacja o ochronie danych</a>.</span></label>
+        <button class="btn wide" type="button" id="bRem">Przypominaj co roku</button>
+        <p class="note" id="remMsg" hidden></p>
+      </details>
       <details class="svcbox" id="svcBox">
         <summary>Zadbaj o prawdziwy grób</summary>
         <form id="order" novalidate>
@@ -337,6 +346,7 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
           <label class="f" for="uwagi">Uwagi (nieobowiązkowo, np. kolor kwiatów)<textarea id="uwagi" rows="2" maxlength="500"></textarea></label>
           <div class="hp" aria-hidden="true"><label>Strona www<input id="www" type="text" tabindex="-1" autocomplete="off"></label></div>
           <label class="zgoda" for="zgoda"><input id="zgoda" type="checkbox"><span>Zgadzam się na przetwarzanie moich danych w celu realizacji zamówienia. <a id="privLink" href="#" target="_blank" rel="noopener">Informacja o ochronie danych</a></span></label>
+          <label class="zgoda" for="odn" id="odnBox" style="display:none"><input id="odn" type="checkbox"><span>Chcę dostać jeden e-mail z propozycją przedłużenia opieki rocznej, zanim się skończy (nieobowiązkowo).</span></label>
           <div class="total"><span>Razem</span><b id="total">0 zł</b></div>
           <p class="note" id="minInfo"></p>
           <p class="note" style="font-size:13px;margin:0 0 10px">Czas realizacji: do 7 dni roboczych od potwierdzenia zamówienia. Przy złej pogodzie (deszcz, mróz, śnieg) termin może się wydłużyć – uprzedzimy o tym telefonicznie.</p>
@@ -590,7 +600,21 @@ function renderGrave(){
   const ws=WP.filter(w=>w.g===g.code);
   $("mWpisy").innerHTML=ws.length?ws.map(w=>`<li>${esc(w.text)}<small>${esc(w.name||"Anonim")} · ${ago(w.t)}</small></li>`).join(""):`<li class="empty" style="background:none;padding:0">Brak wpisów. Napisz pierwszy.</li>`;
 }
-function openGrave(id){selected=id;highlight();mapCache=null;drawMap();$("mSaved").hidden=true;$("done").hidden=true;$("err").hidden=true;$("svcBox").open=false;renderServices();renderGrave();favBtn();$("modal").hidden=false;$("mClose").focus();try{history.replaceState(null,"","#g="+encodeURIComponent(GR[id].code))}catch(e){}}
+function openGrave(id){selected=id;highlight();mapCache=null;drawMap();$("mSaved").hidden=true;$("done").hidden=true;$("err").hidden=true;$("svcBox").open=false;renderServices();renderGrave();renderRemind();$("odnBox").style.display="none";$("odn").checked=false;favBtn();$("modal").hidden=false;$("mClose").focus();try{history.replaceState(null,"","#g="+encodeURIComponent(GR[id].code))}catch(e){}}
+const REM_API=WPISY_API.replace("wpisy.php","przypomnienia.php");
+$("remPriv").href=WPISY_API.replace("api/wpisy.php","prywatnosc.php");
+// przypomnienie tylko dla osób z pełną datą śmierci; poza podglądem w claude.ai
+function renderRemind(){const l=GR[selected].persons.filter(p=>/^\d{4}-\d{1,2}-\d{1,2}$/.test(p.died||""));
+  $("remBox").hidden=!l.length||!!window.__GROBY__;$("remBox").open=false;$("remMsg").hidden=true;$("remOk").checked=false;
+  $("remWho").innerHTML=l.map(p=>{const n=esc((p.first+" "+p.last).trim());return`<option value="${n}">${n} – zm. ${esc(fmtDate(p.died))}</option>`}).join("")}
+$("bRem").onclick=async()=>{const m=$("remMsg"),say=t=>{m.textContent=t;m.hidden=false},email=$("remMail").value.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return say("Wpisz poprawny e-mail.");if(!$("remOk").checked)return say("Zaznacz zgodę.");
+  $("bRem").disabled=true;
+  try{const j=await(await fetch(REM_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({g:GR[selected].code,osoba:$("remWho").value,email,zgoda:true,www:$("remWww").value})})).json();
+    say(j.ok?"Sprawdź pocztę i kliknij link potwierdzający. Jeśli nic nie przyszło, zajrzyj do spamu.":j.blad||"Nie udało się zapisać.")}
+  catch(e){say("Brak połączenia. Spróbuj jeszcze raz.")}
+  $("bRem").disabled=false};
+$("services").addEventListener("change",()=>{const y=$("s-year");$("odnBox").style.display=y&&y.checked?"":"none"});
 const closeGrave=()=>{$("modal").hidden=true;try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}};
 $("bShare").onclick=async()=>{const g=GR[selected];if(!g)return;const url=location.origin+location.pathname+"#g="+encodeURIComponent(g.code),b=$("bShare");
   if(navigator.share){try{await navigator.share({title:"Cmentarz Siedliszcze – grób "+g.code,text:g.title,url});return}catch(e){if(e&&e.name==="AbortError")return}}
@@ -698,7 +722,7 @@ $("order").addEventListener("submit",async e=>{e.preventDefault();
   if(m){showErr(m);return}$("err").hidden=true;$("done").hidden=true;
   const g=GR[selected],sum=svc.reduce((a,s)=>a+lineSum(s),0),d=new Date($("date").value).toLocaleDateString("pl-PL",{day:"numeric",month:"long",year:"numeric"});
   const body={grob:g.code,pochowani:g.title.slice(0,200),uslugi:svc.map(s=>{const o={id:s.id,cena:unit(s),ilosc:qty(s)};if(s.w)o.wariant=varIx(s);return o}),termin:$("date").value,imie:$("name").value.trim().slice(0,80),
-    telefon:$("phone").value.trim().slice(0,20),email:em.slice(0,120),uwagi:$("uwagi").value.trim().slice(0,500),zgoda:true,www:$("www").value,czas:Date.now()-orderT0};
+    telefon:$("phone").value.trim().slice(0,20),email:em.slice(0,120),uwagi:$("uwagi").value.trim().slice(0,500),zgoda:true,odnowienie:$("odn").checked,www:$("www").value,czas:Date.now()-orderT0};
   const btn=$("order").querySelector('button[type="submit"]');btn.disabled=true;btn.textContent="Wysyłam…";
   let r=null,j=null;
   try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);r=await fetch(ORDER_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:ac.signal});clearTimeout(tm);j=await r.json().catch(()=>null)}catch(err){r=null}
