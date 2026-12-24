@@ -146,6 +146,13 @@ input,textarea,select{font:inherit;color:var(--fg)}
   padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
 .sheet{background:var(--surface);color:var(--fg);border-radius:16px;width:min(1000px,100%);margin-block:20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow:hidden;position:relative}
 @media (max-width:820px){.sheet{grid-template-columns:minmax(0,1fr)}}
+.sheet.ann{display:block;width:min(560px,100%);padding:20px}
+.ann h2{margin:0 90px 8px 0}
+.ann-list{list-style:none;margin:12px 0 0;padding:0}
+.ann-list .day{font-weight:700;margin:16px 0 6px}
+.ann-list .os{background:var(--surface-2);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.ann-list small{display:block;color:var(--muted);font-size:14px;margin:2px 0 8px}
+.ann-list .btns{margin:0}
 .close{position:absolute;right:12px;top:12px;z-index:3;font:inherit;font-size:15px;font-weight:600;border:0;border-radius:999px;padding:7px 14px;background:rgba(255,255,255,.92);color:#1c1f1d;cursor:pointer}
 .memorial{background:radial-gradient(120% 90% at 50% 0%,#34403a,#141917);padding:44px 20px 26px;display:flex;flex-direction:column;align-items:center;color:#efe9dc}
 .monument{width:min(300px,90%);border-radius:48% 48% 4px 4px/24% 24% 4px 4px;padding:36px 18px 28px;text-align:center;
@@ -187,6 +194,15 @@ details.svcbox summary{cursor:pointer;font-family:var(--display);font-size:23px;
 .svc input{margin-top:4px;width:18px;height:18px;accent-color:var(--accent)}
 .svc .t{flex:1;min-width:0}.svc .t b{display:block;font-weight:600}.svc .t small{color:var(--muted);font-size:14px}
 .svc .p{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kal{margin-top:12px;max-width:380px}
+.kal-nag{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.kal-nag b{text-transform:capitalize}
+.kal-siatka{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.kal-siatka span{font-size:13px;color:var(--muted)}
+.kal button{font:inherit;min-height:40px;min-width:36px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);cursor:pointer}
+.kal button:disabled{opacity:.35;cursor:default}
+.kal button.wolny{text-decoration:line-through}
+.kal button[aria-pressed="true"]{background:var(--fg);color:var(--bg);font-weight:700}
 label.f{display:block;font-size:14px;font-weight:600;margin-top:10px}
 label.f input,label.f select{display:block;width:100%;font-weight:400;margin-top:4px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -227,6 +243,7 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
         <button class="chip glass" id="tGps" type="button" aria-pressed="false">📍 GPS</button>
         <select class="chip glass" id="tGate" aria-label="Przejdź do wejścia"></select>
         <button class="chip glass" id="tFly" type="button">Widok z góry</button>
+        <button class="chip glass" id="tAnn" type="button">🕯 Rocznice</button>
       </div>
       <canvas class="ov glass" id="mini" width="280" height="192" hidden aria-label="Mała mapa, kliknij, aby otworzyć mapę"></canvas>
       <div class="ov where glass" id="where" hidden></div>
@@ -297,6 +314,15 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
   </div>
 </div>
 
+<div class="modal" id="annModal" hidden role="dialog" aria-modal="true" aria-labelledby="annTitle">
+  <div class="sheet ann">
+    <button class="close" id="annClose" type="button">Zamknij</button>
+    <h2 id="annTitle">Najbliższe rocznice</h2>
+    <p class="note">Rocznice śmierci w ciągu 7 dni. Zapal wirtualny znicz albo wybierz grób, żeby zamówić prawdziwy.</p>
+    <ul class="ann-list" id="annList"></ul>
+  </div>
+</div>
+
 <div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mName">
   <div class="sheet">
     <button class="close" id="mClose" type="button">Zamknij</button>
@@ -350,9 +376,14 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
         <form id="order" novalidate>
           <p class="ordFor" id="ordFor"></p>
           <div id="services" style="margin-top:8px"></div>
+          <div class="kal" role="group" aria-label="Preferowany termin">
+            <input id="date" type="hidden">
+            <div class="kal-nag"><button type="button" id="kalPrev" aria-label="Poprzedni miesiąc">‹</button><b id="kalMies" aria-live="polite"></b><button type="button" id="kalNext" aria-label="Następny miesiąc">›</button></div>
+            <div class="kal-siatka" id="kalDni"></div>
+            <p class="note" id="kalInfo" style="margin:6px 0 0"></p>
+          </div>
           <div class="row2">
-            <label class="f" for="date">Preferowany termin<input id="date" type="date"></label>
-            <label class="f" for="phone">Telefon<input id="phone" type="tel" autocomplete="tel" placeholder="600 100 200"></label>
+                        <label class="f" for="phone">Telefon<input id="phone" type="tel" autocomplete="tel" placeholder="600 100 200"></label>
           </div>
           <label class="f" for="name">Imię i nazwisko zamawiającego<input id="name" type="text" autocomplete="name" maxlength="80"></label>
           <label class="f" for="email">E-mail (nieobowiązkowo – wyślemy potwierdzenie)<input id="email" type="email" autocomplete="email" maxlength="120"></label>
@@ -362,7 +393,7 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
           <label class="zgoda" for="odn" id="odnBox" style="display:none"><input id="odn" type="checkbox"><span>Chcę dostać jeden e-mail z propozycją przedłużenia opieki rocznej, zanim się skończy (nieobowiązkowo).</span></label>
           <div class="total"><span>Razem</span><b id="total">0 zł</b></div>
           <p class="note" id="minInfo"></p>
-          <p class="note" style="font-size:13px;margin:0 0 10px">Czas realizacji: do 7 dni roboczych od potwierdzenia zamówienia. Przy złej pogodzie (deszcz, mróz, śnieg) termin może się wydłużyć – uprzedzimy o tym telefonicznie.</p>
+          <p class="note" style="font-size:13px;margin:0 0 10px">Czas realizacji: do 7 dni roboczych od potwierdzenia zamówienia. Przy złej pogodzie (deszcz, mróz, śnieg) termin może się wydłużyć – uprzedzimy o tym telefonicznie, SMS-em lub mailowo.</p>
           <button class="btn wide" type="submit">Zamów usługę</button>
           <p class="err" id="err" hidden></p>
           <div class="done" id="done" hidden></div>
@@ -513,7 +544,7 @@ const SERV=[{id:"clean",n:"Sprzątanie grobu",d:"Zamiatanie, przetarcie płyty, 
   {id:"photo",n:"Zdjęcie grobu po wykonaniu",d:"W cenie każdej usługi – SMS-em lub e-mailem",p:0}];
 // aktualny cennik z panelu zamówień (gdy serwer nie odpowie, zostaje cennik wpisany wyżej)
 const PRICES_API="https://cmentarzsiedliszcze.rbitacademy.pl/api/cennik.php";
-fetch(PRICES_API).then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.ok||!Array.isArray(j.uslugi)||!j.uslugi.length)return;if(j.min>=0)MIN_ORDER=+j.min;
+fetch(PRICES_API).then(r=>r.ok?r.json():null).then(j=>{if(j&&j.ok&&Array.isArray(j.wolne)){WOLNE=new Set(j.wolne);kalendarz()}if(!j||!j.ok||!Array.isArray(j.uslugi)||!j.uslugi.length)return;if(j.min>=0)MIN_ORDER=+j.min;
   const photo=SERV.find(s=>s.id==="photo");SERV.length=0;
   for(const u of j.uslugi){const o={id:String(u.id),n:String(u.n),d:String(u.d||""),p:+u.p};if(u.p2)o.p2=+u.p2;if(u.od)o.od=true;if(u.q>1)o.q=+u.q;if(Array.isArray(u.w)&&u.w.length)o.w=u.w.map(x=>({n:String(x.n),p:+x.p})).filter(x=>x.p>0);if(o.w&&!o.w.length)delete o.w;if(/^[a-z0-9_]+$/.test(o.id)&&o.p>0)SERV.push(o)}
   if(photo)SERV.push(photo);if(selected!==null)renderServices()}).catch(()=>{});
@@ -558,8 +589,9 @@ function onPointsChange(){
   $("tGate").innerHTML=`<option value="">Wejścia ▾</option>`+ent.map(p=>`<option value="${PTS.indexOf(p)}">${esc(p.name)}</option>`).join("");
   const mainG=ent.find(p=>/główna/i.test(p.name))||ent[0],restG=ent.filter(p=>p!==mainG);
   $("gates").innerHTML=mainG?`<button class="gbtn main big" type="button" data-i="${PTS.indexOf(mainG)}">Wejdź na cmentarz</button>`
-    +`<button class="gbtn link" type="button" id="gGps">📍 Jestem na cmentarzu (GPS)</button>`+(canInstall()?`<button class="gbtn link" type="button" id="gInst">📲 Zainstaluj aplikację</button>`:"")+(restG.length?`<button class="gbtn link" type="button" id="gMore" aria-expanded="false">Inne wejście ▾</button><div class="others" id="gOthers" hidden>${restG.map(p=>`<button class="gbtn" type="button" data-i="${PTS.indexOf(p)}">${esc(p.name)}</button>`).join("")}</div>`:""):"";
+    +`<button class="gbtn link" type="button" id="gGps">📍 Jestem na cmentarzu (GPS)</button>`+`<button class="gbtn link" type="button" id="gAnn">🕯 Najbliższe rocznice</button>`+(canInstall()?`<button class="gbtn link" type="button" id="gInst">📲 Zainstaluj aplikację</button>`:"")+(restG.length?`<button class="gbtn link" type="button" id="gMore" aria-expanded="false">Inne wejście ▾</button><div class="others" id="gOthers" hidden>${restG.map(p=>`<button class="gbtn" type="button" data-i="${PTS.indexOf(p)}">${esc(p.name)}</button>`).join("")}</div>`:""):"";
   if($("gInst"))$("gInst").onclick=install;
+  if($("gAnn"))$("gAnn").onclick=openAnn;
   $("gates").querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>flyToPoint(PTS[+b.dataset.i]));
   if($("gGps"))$("gGps").onclick=()=>{if(!gps.on)gpsOn()};
   if($("gMore"))$("gMore").onclick=()=>{const o=$("gOthers"),open=o.hidden;o.hidden=!open;$("gMore").setAttribute("aria-expanded",open);$("gMore").textContent=open?"Inne wejście ▴":"Inne wejście ▾"};
@@ -595,12 +627,50 @@ async function save(col,data){data.t=Date.now();
   (col===COL_Z?ZN:WP).unshift(data);onMemoryChange();return false}
 function savedNote(ok){const n=$("mSaved");n.hidden=false;n.textContent=ok==="czeka"?"Dziękujemy. Wpis pojawi się po zatwierdzeniu.":ok?"Zapisane. Widzą to wszyscy odwiedzający.":"Nie udało się zapisać na serwerze – widać to tylko w tym oknie."}
 
+/* ============ ROCZNICE ============ */
+function annList(){const out=[],now=new Date(),today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  for(const g of GR)for(const p of g.persons){const m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(p.died||"");if(!m)continue;
+    let d=new Date(today.getFullYear(),m[2]-1,+m[3]);if(d<today)d=new Date(today.getFullYear()+1,m[2]-1,+m[3]);
+    const za=Math.round((d-today)/864e5),lat=d.getFullYear()-m[1];
+    if(za<7&&lat>0)out.push({g,p,d,za,lat})}
+  return out.sort((a,b)=>a.za-b.za||a.p.last.localeCompare(b.p.last,"pl"))}
+const annLit=new Set();
+function openAnn(){const l=annList();let day=-1;
+  $("annList").innerHTML=l.length?l.map((r,i)=>{const h=r.za===day?"":`<li class="day">${r.za===0?"Dzisiaj":r.za===1?"Jutro":esc(r.d.toLocaleDateString("pl-PL",{weekday:"long",day:"numeric",month:"long"}))}</li>`;day=r.za;const lit=annLit.has(r.g.code);
+    return h+`<li class="os"><b>${esc((r.p.first+" "+r.p.last).trim())}</b><small>zm. ${esc(fmtDate(r.p.died))} · ${r.lat}. rocznica · grób ${esc(r.g.code)}</small><div class="btns"><button class="btn" type="button" data-z="${i}" ${lit?"disabled":""}>${lit?"Znicz zapalony":"🕯 Zapal znicz"}</button><button class="btn ghost" type="button" data-g="${i}">Zobacz grób</button></div></li>`}).join("")
+    :`<li class="empty">W najbliższych 7 dniach nie ma rocznic.</li>`;
+  $("annList").querySelectorAll("[data-z]").forEach(b=>b.onclick=async()=>{const code=l[b.dataset.z].g.code;b.disabled=true;b.textContent="Zapalam…";
+    const ok=await save(COL_Z,{g:code,kind:"znicz",c:"czerwony"});annLit.add(code);
+    $("annList").querySelectorAll("[data-z]").forEach(x=>{if(l[x.dataset.z].g.code===code){x.disabled=true;x.textContent=ok?"Znicz zapalony":"Zapalony tylko u Ciebie"}})});
+  $("annList").querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{$("annModal").hidden=true;openGrave(l[b.dataset.g].g.id)});
+  $("annModal").hidden=false}
+$("tAnn").onclick=openAnn;
+$("annClose").onclick=()=>{$("annModal").hidden=true};
+$("annModal").addEventListener("click",e=>{if(e.target===$("annModal"))$("annModal").hidden=true});
+
 /* ============ GRÓB ============ */
 $("mColors").innerHTML=Object.keys(CANDLE_COLORS).map((k,i)=>`<label><input type="radio" name="cc" value="${k}" ${i?"":"checked"}><i style="background:${CANDLE_COLORS[k]}"></i>${CANDLE_LABEL[k]}</label>`).join("");
 const picked=()=>SERV.filter(s=>$("s-"+s.id).checked&&s.p);
 const updTotal=e=>{const t=e&&e.target;if(t&&/^(v|q)-/.test(t.id)){const c=$("s-"+t.id.slice(2));if(c)c.checked=true}$("total").textContent=picked().reduce((a,s)=>a+lineSum(s),0)+" zł"};
 $("services").addEventListener("change",updTotal);$("services").addEventListener("input",updTotal);
-try{const t=new Date();t.setDate(t.getDate()+2);$("date").value=t.toISOString().slice(0,10)}catch(e){}
+/* kalendarz terminu: dni przeszłe i wolne (z panelu) są wyłączone */
+let WOLNE=new Set(),kalM=null;
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+function kalendarz(){const now=new Date(),od=new Date(now.getFullYear(),now.getMonth(),now.getDate()),doo=new Date(od.getFullYear()+1,od.getMonth(),od.getDate());
+  let w=$("date").value;
+  if(!w||WOLNE.has(w)){const d=new Date(od);d.setDate(d.getDate()+2);while(WOLNE.has(iso(d)))d.setDate(d.getDate()+1);w=$("date").value=iso(d);kalM=null}
+  if(!kalM)kalM=new Date(+w.slice(0,4),w.slice(5,7)-1,1);
+  const y=kalM.getFullYear(),m=kalM.getMonth(),puste=(kalM.getDay()+6)%7,ile=new Date(y,m+1,0).getDate();
+  let h=["pn","wt","śr","cz","pt","so","nd"].map(n=>`<span>${n}</span>`).join("")+"<i></i>".repeat(puste);
+  for(let i=1;i<=ile;i++){const d=new Date(y,m,i),s=iso(d),wol=WOLNE.has(s);
+    h+=`<button type="button" data-d="${s}" aria-pressed="${s===w}" class="${wol?"wolny":""}" ${wol||d<od||d>doo?"disabled":""} aria-label="${d.toLocaleDateString("pl-PL",{day:"numeric",month:"long"})}${wol?", niedostępny":""}">${i}</button>`}
+  $("kalDni").innerHTML=h;$("kalMies").textContent=kalM.toLocaleDateString("pl-PL",{month:"long",year:"numeric"});
+  $("kalPrev").disabled=kalM<=od;$("kalNext").disabled=new Date(y,m+1,1)>doo;
+  $("kalInfo").textContent="Wybrany termin: "+new Date(w+"T12:00").toLocaleDateString("pl-PL",{weekday:"long",day:"numeric",month:"long"})+". Przekreślonych dni nie przyjmujemy.";
+  $("kalDni").querySelectorAll("button").forEach(b=>b.onclick=()=>{$("date").value=b.dataset.d;kalendarz()})}
+$("kalPrev").onclick=()=>{kalM.setMonth(kalM.getMonth()-1);kalendarz()};
+$("kalNext").onclick=()=>{kalM.setMonth(kalM.getMonth()+1);kalendarz()};
+kalendarz();
 function renderGrave(){
   const g=GR[selected];
   $("mName").innerHTML=g.persons.length?g.persons.map(p=>`<div style="margin-bottom:12px">${esc((p.first+" "+p.last).trim())}<div style="font-size:16px;font-weight:500;letter-spacing:.02em;margin-top:4px">${p.born?esc(fmtDate(p.born))+" – ":p.died?"zm. ":""}${esc(fmtDate(p.died))}</div></div>`).join(""):`Grób ${esc(g.code)}`;
@@ -847,7 +917,7 @@ function startPano(url){
     cam.fov=st.fov;cam.updateProjectionMatrix();const ph=THREE.MathUtils.degToRad(90-st.lat),th=THREE.MathUtils.degToRad(st.lon);
     cam.lookAt(Math.sin(ph)*Math.cos(th),Math.cos(ph),Math.sin(ph)*Math.sin(th));r.render(sc,cam);requestAnimationFrame(f)})();
 }
-addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("photo").hidden)closePhoto();else if(!$("addModal").hidden)$("addModal").hidden=true;else if(!$("modal").hidden)closeGrave();else if(placing){placing=false;showTip("");setView(false)}});
+addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(!$("annModal").hidden)$("annModal").hidden=true;else if(!$("photo").hidden)closePhoto();else if(!$("addModal").hidden)$("addModal").hidden=true;else if(!$("modal").hidden)closeGrave();else if(placing){placing=false;showTip("");setView(false)}});
 
 /* ============ MAPA 2D ============ */
 let MB={x0:0,x1:265,z0:0,z1:310},mapCache=null;
@@ -1364,7 +1434,7 @@ function shadowFollow(x,z){const s=sun.shadow.camera;if(s.right!==40){s.left=s.b
 
 /* ============ STEROWANIE ============ */
 const KM={ArrowUp:"f",KeyW:"f",ArrowDown:"b",KeyS:"b",ArrowLeft:"l",ArrowRight:"r",KeyA:"sl",KeyD:"sr",KeyQ:"l",KeyE:"r"};
-addEventListener("keydown",e=>{if(!$("modal").hidden||!$("photo").hidden||!$("addModal").hidden)return;if(e.target.closest&&e.target.closest("input,textarea,select"))return;
+addEventListener("keydown",e=>{if(!$("modal").hidden||!$("annModal").hidden||!$("photo").hidden||!$("addModal").hidden)return;if(e.target.closest&&e.target.closest("input,textarea,select"))return;
   const k=KM[e.code];if(!k)return;e.preventDefault();if(mode==="intro"){flyToPoint(PTS.find(p=>p.type==="wejscie")||DEFAULT_POINTS[1]);return}if(mode==="walk")keys[k]=1});
 addEventListener("keyup",e=>{const k=KM[e.code];if(k)keys[k]=0});
 addEventListener("blur",()=>{for(const k in keys)keys[k]=0});
