@@ -332,6 +332,14 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
         <button class="btn wide" type="button" id="bRem">Przypominaj co roku</button>
         <p class="note" id="remMsg" hidden></p>
       </details>
+      <details class="svcbox" id="zglBox" hidden>
+        <summary>Zgłoś błąd lub brakującą osobę</summary>
+        <label class="f" for="zglText">Co poprawić?<textarea id="zglText" rows="3" maxlength="600" placeholder="np. brakuje osoby, zła data: imię, nazwisko, daty"></textarea></label>
+        <label class="f" for="zglKont">Telefon lub e-mail (nieobowiązkowo, tylko do wyjaśnienia)<input id="zglKont" type="text" maxlength="120"></label>
+        <div class="hp" aria-hidden="true"><label>Strona www<input id="zglWww" type="text" tabindex="-1" autocomplete="off"></label></div>
+        <button class="btn wide" type="button" id="bZgl">Wyślij zgłoszenie</button>
+        <p class="note" id="zglMsg" hidden></p>
+      </details>
       <details class="svcbox" id="svcBox">
         <summary>Zadbaj o prawdziwy grób</summary>
         <form id="order" novalidate>
@@ -600,7 +608,7 @@ function renderGrave(){
   const ws=WP.filter(w=>w.g===g.code);
   $("mWpisy").innerHTML=ws.length?ws.map(w=>`<li>${esc(w.text)}<small>${esc(w.name||"Anonim")} · ${ago(w.t)}</small></li>`).join(""):`<li class="empty" style="background:none;padding:0">Brak wpisów. Napisz pierwszy.</li>`;
 }
-function openGrave(id){selected=id;highlight();mapCache=null;drawMap();$("mSaved").hidden=true;$("done").hidden=true;$("err").hidden=true;$("svcBox").open=false;renderServices();renderGrave();renderRemind();$("odnBox").style.display="none";$("odn").checked=false;favBtn();$("modal").hidden=false;$("mClose").focus();try{history.replaceState(null,"","#g="+encodeURIComponent(GR[id].code))}catch(e){}}
+function openGrave(id){selected=id;highlight();mapCache=null;drawMap();$("mSaved").hidden=true;$("done").hidden=true;$("err").hidden=true;$("svcBox").open=false;renderServices();renderGrave();renderRemind();renderZgl();$("odnBox").style.display="none";$("odn").checked=false;favBtn();$("modal").hidden=false;$("mClose").focus();try{history.replaceState(null,"","#g="+encodeURIComponent(GR[id].code))}catch(e){}}
 const REM_API=WPISY_API.replace("wpisy.php","przypomnienia.php");
 $("remPriv").href=WPISY_API.replace("api/wpisy.php","prywatnosc.php");
 // przypomnienie tylko dla osób z pełną datą śmierci; poza podglądem w claude.ai
@@ -615,6 +623,16 @@ $("bRem").onclick=async()=>{const m=$("remMsg"),say=t=>{m.textContent=t;m.hidden
   catch(e){say("Brak połączenia. Spróbuj jeszcze raz.")}
   $("bRem").disabled=false};
 $("services").addEventListener("change",()=>{const y=$("s-year");$("odnBox").style.display=y&&y.checked?"":"none"});
+const ZGL_API=WPISY_API.replace("wpisy.php","zgloszenia.php");
+function renderZgl(){$("zglBox").hidden=!!window.__GROBY__;$("zglBox").open=false;$("zglMsg").hidden=true;$("zglText").value=""}
+$("bZgl").onclick=async()=>{const m=$("zglMsg"),say=t=>{m.textContent=t;m.hidden=false},tresc=$("zglText").value.trim();
+  if(tresc.length<5)return say("Napisz, co trzeba poprawić.");$("bZgl").disabled=true;
+  try{const j=await(await fetch(ZGL_API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({g:GR[selected].code,tresc,kontakt:$("zglKont").value.trim(),www:$("zglWww").value})})).json();
+    say(j.ok?"Dziękujemy. Sprawdzimy i poprawimy.":j.blad||"Nie udało się wysłać.");if(j.ok)$("zglText").value=""}
+  catch(e){say("Brak połączenia. Spróbuj jeszcze raz.")}
+  $("bZgl").disabled=false};
+// osoby dodane w panelu; gdy serwer nie odpowiada w 3 s, strona działa bez nich
+const dopisani=()=>window.__GROBY__?Promise.resolve({}):Promise.race([fetch(WPISY_API.replace("wpisy.php","zgloszenia.php")).then(r=>r.json()).then(j=>j.osoby||{}).catch(()=>({})),new Promise(r=>setTimeout(()=>r({}),3000))]);
 const closeGrave=()=>{$("modal").hidden=true;try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}};
 $("bShare").onclick=async()=>{const g=GR[selected];if(!g)return;const url=location.origin+location.pathname+"#g="+encodeURIComponent(g.code),b=$("bShare");
   if(navigator.share){try{await navigator.share({title:"Cmentarz Siedliszcze – grób "+g.code,text:g.title,url});return}catch(e){if(e&&e.name==="AbortError")return}}
@@ -1365,8 +1383,8 @@ function editPanel(){let b=$("editBar");
 onPointsChange();onMemoryChange();initMemory();
 const introP=document.querySelector("#intro p"),introText=introP.textContent;
 introP.textContent="Wczytuję plan cmentarza i listę pochowanych…";$("gates").hidden=true;
-Promise.all([window.__GROBY__?Promise.resolve(window.__GROBY__):fetch("groby.json").then(r=>{if(!r.ok)throw 0;return r.json()}),fetch("rodzaje.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("poprawki_kierunku.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("cechy.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("poprawki_danych.json").then(r=>r.ok?r.json():{}).catch(()=>({}))])
-.then(([raw,kinds,fixes,feats,fixd])=>{raw.kinds=kinds;FEAT=feats||{};FIXDATA=(fixd&&fixd.osoby)||{};FIXYAW=(fixes&&fixes.yaw)||{};
+Promise.all([window.__GROBY__?Promise.resolve(window.__GROBY__):fetch("groby.json").then(r=>{if(!r.ok)throw 0;return r.json()}),fetch("rodzaje.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("poprawki_kierunku.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("cechy.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("poprawki_danych.json").then(r=>r.ok?r.json():{}).catch(()=>({})),dopisani()])
+.then(([raw,kinds,fixes,feats,fixd,nowi])=>{raw.kinds=kinds;for(const r of raw.g)if(nowi[r[0]])r[7]=(r[7]||[]).concat(nowi[r[0]]);FEAT=feats||{};FIXDATA=(fixd&&fixd.osoby)||{};FIXYAW=(fixes&&fixes.yaw)||{};
   loadData(raw);indexGraves();favRender();
   MB={x0:0,x1:IMG.w,z0:0,z1:IMG.h};SITE_IN=grow(SITE,-2);plantTrees();onPointsChange();
   PHOTO=new Image();PHOTO.onload=()=>{mapCache=null;drawMap()};PHOTO.src="orto.jpg";
