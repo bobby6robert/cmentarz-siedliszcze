@@ -1,0 +1,29 @@
+{
+ "name": "Cmentarz w Siedliszczu",
+ "short_name": "Cmentarz",
+ "lang": "pl",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#2f4a3e",
+ "theme_color": "#2f4a3e",
+ "description": "Wyszukiwarka grobów i plan cmentarza parafialnego w Siedliszczu.",
+ "icons": [
+  {
+   "src": "ikona-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "ikona-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "ikona-maska.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

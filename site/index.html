@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Cmentarz Siedliszcze</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="ikona-192.png">
+<meta name="theme-color" content="#2f4a3e">
+<meta name="apple-mobile-web-app-title" content="Cmentarz">
 <meta name="description" content="Wirtualny cmentarz parafialny w Siedliszczu: wyszukaj grób bliskich, zobacz zdjęcie grobu, zapal znicz i zostaw wspomnienie.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="pl_PL">
@@ -553,7 +558,8 @@ function onPointsChange(){
   $("tGate").innerHTML=`<option value="">Wejścia ▾</option>`+ent.map(p=>`<option value="${PTS.indexOf(p)}">${esc(p.name)}</option>`).join("");
   const mainG=ent.find(p=>/główna/i.test(p.name))||ent[0],restG=ent.filter(p=>p!==mainG);
   $("gates").innerHTML=mainG?`<button class="gbtn main big" type="button" data-i="${PTS.indexOf(mainG)}">Wejdź na cmentarz</button>`
-    +`<button class="gbtn link" type="button" id="gGps">📍 Jestem na cmentarzu (GPS)</button>`+(restG.length?`<button class="gbtn link" type="button" id="gMore" aria-expanded="false">Inne wejście ▾</button><div class="others" id="gOthers" hidden>${restG.map(p=>`<button class="gbtn" type="button" data-i="${PTS.indexOf(p)}">${esc(p.name)}</button>`).join("")}</div>`:""):"";
+    +`<button class="gbtn link" type="button" id="gGps">📍 Jestem na cmentarzu (GPS)</button>`+(canInstall()?`<button class="gbtn link" type="button" id="gInst">📲 Zainstaluj aplikację</button>`:"")+(restG.length?`<button class="gbtn link" type="button" id="gMore" aria-expanded="false">Inne wejście ▾</button><div class="others" id="gOthers" hidden>${restG.map(p=>`<button class="gbtn" type="button" data-i="${PTS.indexOf(p)}">${esc(p.name)}</button>`).join("")}</div>`:""):"";
+  if($("gInst"))$("gInst").onclick=install;
   $("gates").querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>flyToPoint(PTS[+b.dataset.i]));
   if($("gGps"))$("gGps").onclick=()=>{if(!gps.on)gpsOn()};
   if($("gMore"))$("gMore").onclick=()=>{const o=$("gOthers"),open=o.hidden;o.hidden=!open;$("gMore").setAttribute("aria-expanded",open);$("gMore").textContent=open?"Inne wejście ▴":"Inne wejście ▾"};
@@ -680,6 +686,13 @@ const KXg=Math.cos(51.1996*Math.PI/180)*111320,KYg=110574;
 const GPS_SHIFT_E=1.8,GPS_SHIFT_N=1.9;
 const llToScene=(lat,lng)=>[(lng-23.1508)*KXg+GPS_SHIFT_E,(51.2004-lat)*KYg-GPS_SHIFT_N];
 function gpsMsg(t){showTip(t);clearTimeout(tipT);tipT=setTimeout(()=>showTip(""),7000)}
+let installEv=null;
+const isIOS=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function canInstall(){return !window.__GROBY__&&!matchMedia("(display-mode: standalone)").matches&&!navigator.standalone&&(!!installEv||isIOS()||/Android/.test(navigator.userAgent))}
+function install(){if(installEv){installEv.prompt();installEv=null;return}
+  alert(isIOS()?"Na iPhonie: otwórz tę stronę w Safari, naciśnij przycisk Udostępnij (kwadrat ze strzałką), a potem „Do ekranu początkowego”.":"Otwórz menu przeglądarki (⋮) i wybierz „Zainstaluj aplikację” albo „Dodaj do ekranu głównego”.")}
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEv=e});
+if("serviceWorker" in navigator&&!window.__GROBY__&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 function updGpsUI(){$("tGps").setAttribute("aria-pressed",gps.on);const g=$("gGps");if(g)g.textContent=gps.on?"📍 GPS włączony":"📍 Jestem na cmentarzu (GPS)"}
 function onOri(e){if(!gps.on)return;let h=null;if(typeof e.webkitCompassHeading==="number")h=e.webkitCompassHeading;else if(e.absolute&&typeof e.alpha==="number")h=(360-e.alpha)%360;
   if(h===null)return;compass=true;let d=-h*Math.PI/180-player.yaw;d=Math.atan2(Math.sin(d),Math.cos(d));player.yaw+=d*.25}
@@ -1381,6 +1394,7 @@ function editPanel(){let b=$("editBar");
 
 /* ============ START ============ */
 onPointsChange();onMemoryChange();initMemory();
+/* ---- instalacja jako aplikacja (Android: okno systemowe, iPhone: instrukcja) i praca bez zasięgu ---- */
 const introP=document.querySelector("#intro p"),introText=introP.textContent;
 introP.textContent="Wczytuję plan cmentarza i listę pochowanych…";$("gates").hidden=true;
 Promise.all([window.__GROBY__?Promise.resolve(window.__GROBY__):fetch("groby.json").then(r=>{if(!r.ok)throw 0;return r.json()}),fetch("rodzaje.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("poprawki_kierunku.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("cechy.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("poprawki_danych.json").then(r=>r.ok?r.json():{}).catch(()=>({})),dopisani()])
