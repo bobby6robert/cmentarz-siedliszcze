@@ -1101,7 +1101,7 @@ function indexGraves(){for(const g of GR)(GRID[gkey(g.x,g.z)]=GRID[gkey(g.x,g.z)
 function nearest(x,z,max=3){let best=null,bd=max;const cx=Math.floor(x/6),cz=Math.floor(z/6);
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const g of GRID[(cx+i)+","+(cz+j)]||[]){const d=Math.hypot(g.x-x,g.z-z);if(d<bd){bd=d;best=g}}return best}
 let SITE_IN=[];
-const walkable=(x,z)=>inPoly(x,z,SITE_IN);
+const walkable=(x,z)=>inPoly(x,z,SITE_IN)&&(!wSzopie(x,z)||wSzopie(player.x,player.z));
 function clickMap(cv,ev,full){const[x,z]=mapToWorld(cv,ev);
   if(EDIT){const n=prompt("Nazwa wejścia (np. Brama główna):","Wejście "+(PTS.length+1));if(n===null)return;
     PTS.push({id:"e"+Date.now(),type:"wejscie",name:n.trim()||("Wejście "+(PTS.length+1)),x:+x.toFixed(1),z:+z.toFixed(1)});onPointsChange();editPanel();return}
@@ -1161,11 +1161,36 @@ function plantTrees(){
   for(let i=0;i<600;i++){const x=-110+rnd()*(IMG.w+220),z=-90+rnd()*(IMG.h+200);if(x>-12&&x<IMG.w+4&&z>-12&&z<IMG.h+4)continue;
     if(n0(x,z)<(x<0&&z<190?.55:.12))continue;add(x,z,1.8+rnd()*rnd()*5.5)}
   function n0(x,z){return noise(x*1.3,z*1.3)}}
-// szopy i wiata widoczne na zdjęciu z drona (innych budynków przy cmentarzu na nim nie ma)
+// szopy ze zdjęcia z drona: środek, długość i szerokość dachu, wysokość ścian, obrót; dachy dwuspadowe z blachy, kalenica wzdłuż dłuższego boku
+const SZOPY=[[72.85,84.05,3.3,3.2,2.1,-.2],[228.2,202.6,3.4,3,2,-.1]];
+// ołtarz polowy (miejsce odprawiania mszy) między kwaterami XII i XIII: położenie i dach ze zdjęcia z drona, reszta uproszczona do czasu zdjęcia z ziemi
+const OLTARZ=[74.85,156.75,4.1,3.6,2.5,-.26];
+const wSzopie=(x,z)=>SZOPY.some(S=>{const dx=x-S[0],dz=z-S[1],c=Math.cos(S[5]),n=Math.sin(S[5]);return Math.abs(dx*c-dz*n)<S[2]/2+.2&&Math.abs(dx*n+dz*c)<S[3]/2+.2})||Math.hypot(x-OLTARZ[0],z-OLTARZ[1])<1;
 function buildSheds(){
-  const wall=Std({color:"#7d7a72",roughness:.9}),roof=Std({color:"#9aa3ab",roughness:.5,metalness:.5});
-  for(const[x,z,w,d,h,a]of[[73,84,4,3.2,2.2,.3],[74,156,4.2,3.4,2.3,.35],[228,202,3,2.4,2,.3]]){const y=groundY(x,z);
-    for(const[mat,sx,sy,sz,yy]of[[wall,w,h,d,h/2],[roof,w+.5,.14,d+.5,h+.07]]){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);m.position.set(x,y+yy,z);m.rotation.y=a;m.castShadow=m.receiveShadow=true;scene.add(m)}}}
+  let k=4242;const r=()=>(k=(k*16807)%2147483647)/2147483647;
+  const deski=canvasTex(256,(x,s)=>{for(let i=0;i<8;i++){const v=96+r()*34|0;x.fillStyle=`rgb(${v+16},${v+4},${v-12})`;x.fillRect(i*32,0,32,s);x.fillStyle="rgba(24,18,12,.75)";x.fillRect(i*32,0,2,s);
+      for(let q=0;q<26;q++){x.fillStyle=r()<.5?"rgba(40,30,20,.16)":"rgba(225,210,185,.12)";x.fillRect(i*32+3+r()*27,r()*s,1.2,30+r()*120)}}},[.8,.5]);
+  const blacha=canvasTex(128,(x,s)=>{const g=x.createLinearGradient(0,0,32,0);g.addColorStop(0,"#8f9aa3");g.addColorStop(.3,"#c3ccd2");g.addColorStop(.55,"#b3bdc4");g.addColorStop(1,"#89949d");for(let i=0;i<4;i++){x.save();x.translate(i*32,0);x.fillStyle=g;x.fillRect(0,0,32,s);x.restore()}
+      for(let i=0;i<40;i++){x.fillStyle=`rgba(110,84,62,${.05+r()*.1})`;x.fillRect(r()*s,r()*s,2+r()*5,8+r()*26)}},[5,1]);
+  const wall=Std({map:deski,roughness:.95}),roof=Std({map:blacha,roughness:.45,metalness:.35,side:THREE.DoubleSide}),door=Std({color:"#4f463a",roughness:.9}),metal=Std({color:"#2f3235",roughness:.5,metalness:.6}),beton=Std({color:"#a5a199",roughness:.95});
+  for(const[x,z,w,d,h,a]of SZOPY){const G=new THREE.Group(),W=w-.4,D=d-.4,up=.62,add=(g,m,px,py,pz)=>{const o=new THREE.Mesh(g,m);o.position.set(px,py,pz);o.castShadow=o.receiveShadow=true;G.add(o);return o};
+    const S=new THREE.Shape();S.moveTo(-D/2,-.4);S.lineTo(D/2,-.4);S.lineTo(D/2,h);S.lineTo(0,h+up);S.lineTo(-D/2,h);S.closePath();
+    const g=new THREE.ExtrudeGeometry(S,{depth:W,bevelEnabled:false});g.translate(0,0,-W/2);g.rotateY(Math.PI/2);add(g,wall,0,0,0);
+    const sl=Math.atan2(up,D/2),len=d/2/Math.cos(sl)+.02;for(const q of[1,-1]){const o=add(new THREE.BoxGeometry(w,.04,len),roof,0,h+up+.04-Math.sin(sl)*len/2,q*Math.cos(sl)*len/2);o.rotation.x=q*sl}
+    // drzwi w ścianie szczytowej od wschodu (przy drodze)
+    add(new THREE.BoxGeometry(.05,1.85,.95),door,W/2+.02,.95,0);for(const y of[.45,1.45])add(new THREE.BoxGeometry(.03,.06,.85),metal,W/2+.055,y,0);add(new THREE.BoxGeometry(.05,.14,.05),metal,W/2+.07,1,.36);
+    G.position.set(x,groundY(x,z),z);G.rotation.y=a;scene.add(G)}
+  {const[x,z,w,d,h,a]=OLTARZ,G=new THREE.Group(),up=.62,add=(g,m,px,py,pz)=>{const o=new THREE.Mesh(g,m);o.position.set(px,py,pz);o.castShadow=o.receiveShadow=true;G.add(o);return o};
+    const drewno=Std({color:"#6b5138",roughness:.85}),obrus=Std({color:"#f1efe8",roughness:.9}),kamien=Std({color:"#b9b4aa",roughness:.9}),X=w/2-.3,Z=d/2-.3,sl=Math.atan2(up,d/2),len=d/2/Math.cos(sl)+.02;
+    add(new THREE.BoxGeometry(w-.2,.5,d-.2),kamien,0,-.15,0);
+    for(const sx of[-1,1]){for(const sz of[-1,1])add(new THREE.BoxGeometry(.14,h,.14),drewno,sx*X,h/2,sz*Z);add(new THREE.BoxGeometry(.12,.14,d-.3),drewno,sx*X,h-.05,0);add(new THREE.BoxGeometry(.12,up,.12),drewno,sx*X,h+up/2,0)}
+    for(const q of[1,-1]){add(new THREE.BoxGeometry(w-.3,.14,.12),drewno,0,h-.05,q*Z);const o=add(new THREE.BoxGeometry(w,.04,len),roof,0,h+up+.04-Math.sin(sl)*len/2,q*Math.cos(sl)*len/2);o.rotation.x=q*sl}
+    add(new THREE.BoxGeometry(.7,.92,1.5),kamien,0,.56,0);add(new THREE.BoxGeometry(.84,.05,1.7),obrus,0,1.04,0);add(new THREE.BoxGeometry(.02,.3,1.7),obrus,-.42,.9,0);
+    add(new THREE.BoxGeometry(.1,2,.1),drewno,X-.1,1.1,0);add(new THREE.BoxGeometry(.1,.1,.95),drewno,X-.1,1.65,0);
+    G.position.set(x,groundY(x,z),z);G.rotation.y=a;scene.add(G)}
+  // betonowy boks na śmieci przy pierwszej szopie
+  {const G=new THREE.Group();for(const[px,pz,w,d]of[[0,-2.15,6,.15],[0,2.15,6,.15],[-2.95,0,.15,4.3]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,1.6,d),beton);m.position.set(px,.5,pz);m.castShadow=m.receiveShadow=true;G.add(m)}
+    G.position.set(77.4,groundY(77.4,84.9),84.9);G.rotation.y=-.2;scene.add(G)}}
 const TALL=[];
 
 /* ============ GRAFIKA 3D ============ */
