@@ -45,6 +45,7 @@ let G=[],BY={},IMGW=265.07,IMGH=309.61,ortho=null,base={},fix={},sel=-1,undo=[];
 const KEY="popr_kierunku_v1";
 let s=3,ox=0,oy=0,dpr=Math.min(devicePixelRatio||1,2);
 const TAU=Math.PI*2,norm=a=>{a%=TAU;if(a>Math.PI)a-=TAU;if(a<=-Math.PI)a+=TAU;return a};
+let bokiem=[];
 const eff=g=>fix[g.code]!==undefined?fix[g.code]:g.yaw;
 const grid={};const gk=(x,z)=>Math.floor(x/6)+","+Math.floor(z/6);
 
@@ -87,7 +88,7 @@ $("bOne").onclick=()=>{if(sel>=0)flipSet([sel]);$("msg").textContent="Obrócono 
 $("bRow").onclick=()=>{if(sel>=0)$("msg").textContent="Obrócono rząd: "+flipSet(row(sel))+" grobów."};
 $("bNear").onclick=()=>{if(sel>=0)$("msg").textContent="Obrócono okolicę: "+flipSet(near(sel,10))+" grobów."};
 $("bUndo").onclick=()=>{const p=undo.pop();if(!p)return;for(const c in p){if(p[c]===undefined)delete fix[c];else fix[c]=p[c]}save();ui();draw()};
-$("bCopy").onclick=async()=>{const o=Object.fromEntries(Object.keys(fix).sort().map(k=>[k,fix[k]])),t=JSON.stringify({yaw:o});
+$("bCopy").onclick=async()=>{const o=Object.fromEntries(Object.keys(fix).sort().map(k=>[k,fix[k]])),t=JSON.stringify({yaw:o,bokiem});
   try{await navigator.clipboard.writeText(t);$("msg").textContent="Skopiowano ("+Object.keys(fix).length+" grobów). Wklej w rozmowie z Claude."}catch(e){prompt("Skopiuj poprawki (Ctrl+C):",t)}};
 addEventListener("keydown",e=>{if(e.target.tagName==="INPUT")return;const k=e.key.toLowerCase();if(k==="r")$("bOne").click();if(k==="t")$("bRow").click();if(k==="z")$("bUndo").click()});
 
@@ -113,7 +114,7 @@ Promise.all([fetch("groby.json").then(r=>r.json()),fetch("poprawki_kierunku.json
   IMGW=d.img.w;IMGH=d.img.h;
   G=d.g.map(r=>({code:r[0],kw:r[1],x:r[2],z:r[3],yaw:r[4],L:r[5],W:r[6],names:r[7].map(q=>(q[0]+" "+q[1]).trim()).join(", ")}));
   G.forEach((g,i)=>{BY[g.code]=i;(grid[gk(g.x,g.z)]=grid[gk(g.x,g.z)]||[]).push(i)});
-  base=(p&&p.yaw)||{};fix={...base};try{Object.assign(fix,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
+  base=(p&&p.yaw)||{};bokiem=(p&&p.bokiem)||[];fix={...base};try{Object.assign(fix,JSON.parse(localStorage.getItem(KEY)||"{}"))}catch(e){}
   for(const c in fix)if(!(c in BY))delete fix[c];
   const im=new Image();im.onload=()=>{ortho=im;draw()};im.src="orto.jpg";
   const hm=/^#g=(.+)$/.exec(location.hash);resize();fit();
