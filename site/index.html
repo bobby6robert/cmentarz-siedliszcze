@@ -289,7 +289,7 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
       <button class="btn" type="button" id="navOpen">Karta grobu</button>
       <button class="btn" type="button" id="navEnd">Zakończ</button>
     </div>
-    <p class="help"><span class="kb">Chodzenie: strzałki lub <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, rozglądanie: przeciągnij myszką.</span><span class="tc">Rozglądaj się, przeciągając palcem. Do chodzenia służą strzałki na ekranie.</span> Przy grobie rozsuń dwa palce albo pokręć kółkiem myszki, żeby przybliżyć pomnik. Kliknij nagrobek, żeby otworzyć grób. Okrągłe znaczniki to wejścia i zdjęcia z prawdziwego cmentarza. Okolica: zdjęcie lotnicze i wysokości terenu – Geoportal (GUGiK), drogi i budynki – © autorzy OpenStreetMap.</p>
+    <p class="help"><span class="kb">Chodzenie: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. Rozglądanie: strzałki albo przeciągnij myszką.</span><span class="tc">Rozglądaj się, przeciągając palcem. Do chodzenia służą strzałki na ekranie.</span> Przy grobie rozsuń dwa palce albo pokręć kółkiem myszki, żeby przybliżyć pomnik. Kliknij nagrobek, żeby otworzyć grób. Okrągłe znaczniki to wejścia i zdjęcia z prawdziwego cmentarza. Okolica: zdjęcie lotnicze i wysokości terenu – Geoportal (GUGiK), drogi i budynki – © autorzy OpenStreetMap.</p>
     <p class="help" id="wx" role="status"></p>
   </section>
 
@@ -1125,7 +1125,7 @@ $("hudMore").addEventListener("click",e=>{if(e.target.closest("button"))hudMenu(
 $("scene").addEventListener("pointerdown",()=>hudMenu(false));addEventListener("keydown",e=>{if(e.key==="Escape")hudMenu(false)});
 $("tWalk").onclick=()=>{if(mode==="intro")flyToPoint(PTS.find(p=>p.type==="wejscie")||DEFAULT_POINTS[1]);setView(false)};
 $("tGate").onchange=e=>{const v=e.target.value;e.target.value="";if(v!=="")flyToPoint(PTS[+v])};
-$("tFly").onclick=()=>{mode="intro";$("map").hidden=true;$("pad").hidden=true;$("mini").hidden=true;$("where").hidden=true;$("hud").hidden=true;$("intro").classList.remove("out")};
+$("tFly").onclick=()=>{mode="intro";lasStep();candleStep();$("map").hidden=true;$("pad").hidden=true;$("mini").hidden=true;$("where").hidden=true;$("hud").hidden=true;$("intro").classList.remove("out")};
 // noc przychodzi sama, gdy w Siedliszczu słońce jest pod horyzontem; przycisk zmienia to ręcznie do końca wizyty
 let nightManual=false;
 function sunUp(d){const r=Math.PI/180,n=d/864e5-10957.5,g=(357.529+.98560028*n)*r,L=(280.459+.98564736*n+1.915*Math.sin(g)+.02*Math.sin(2*g))*r,e=23.439*r,ra=Math.atan2(Math.cos(e)*Math.sin(L),Math.cos(L)),de=Math.asin(Math.sin(e)*Math.sin(L)),h=(280.46061837+360.98564736629*n+23.153)*r-ra,f=51.1996*r;return Math.asin(Math.sin(f)*Math.sin(de)+Math.cos(f)*Math.cos(de)*Math.cos(h))/r}
@@ -1298,24 +1298,23 @@ function barkTex(){return canvasTex(128,(x,s)=>{x.fillStyle="#d6d0c4";x.fillRect
 const WX={rain:0,snow:0,cover:0,wet:0,cloud:null,fog:0,wind:0,txt:""};let precip=null;
 const WX_TEST={slonce:{cloud:.1},chmury:{cloud:1},deszcz:{rain:.8,wet:1,cloud:1,wind:18},mzawka:{rain:.3,wet:.8,cloud:1,wind:8},snieg:{snow:.7,cover:1,cloud:1,wind:10},"snieg-lezy":{cover:1,cloud:.15},proszy:{snow:.3,cover:.35,cloud:.9,wind:5},mgla:{fog:1,cloud:1,wet:.5}};
 const BARE=(()=>{const q=new URLSearchParams(location.search).get("pora");if(q)return q==="zima";const d=new Date,k=(d.getMonth()+1)*100+d.getDate();return k>=1110||k<415})();  // drzewa bez liści
+// siła śniegu (x) i wody (y) to wspólny uniform: zmiana pogody nie przebudowuje materiałów (dawało to ponad 2 s zatrzymania)
+const WXU={x:0,y:0};
 (()=>{const C=THREE_CHUNKS();if(!C)return;
+  for(const k of["standard","physical"]){const L=THREE.ShaderLib[k];L.uniforms.uWx={value:WXU};L.fragmentShader="#ifndef BEZWX\n#define WXA\nuniform vec2 uWx;\n#endif\n"+L.fragmentShader}
   C.common+=`
-#if defined(SNOWA)||defined(WETA)
+#ifdef WXA
 float wxh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float wxn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wxh(i),wxh(i+vec2(1.,0.)),f.x),mix(wxh(i+vec2(0.,1.)),wxh(i+vec2(1.,1.)),f.x),f.y);}
 #endif
 `;
   C.normal_fragment_maps+=`
-#if defined(SNOWA)||defined(WETA)
-{vec3 wxN=inverseTransformDirection(normal,viewMatrix),wxP=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
+#ifdef WXA
+if(uWx.x+uWx.y>0.){vec3 wxN=inverseTransformDirection(normal,viewMatrix),wxP=cameraPosition+(vec4(-vViewPosition,0.)*viewMatrix).xyz;
 float wxf=wxn(wxP.xz*1.1)*.5+wxn(wxP.xz*4.3)*.3+wxn(wxP.xz*15.)*.2;
-#ifdef WETA
-float wxw=WETA*smoothstep(-.2,.7,wxN.y);diffuseColor.rgb*=1.-.36*wxw;roughnessFactor=mix(roughnessFactor,mix(.5,.16,smoothstep(.5,.72,wxf)),wxw*.85);
-#endif
-#ifdef SNOWA
-float wxs=smoothstep(1.05-1.4*SNOWA,1.35-1.4*SNOWA,wxf)*smoothstep(.3,.72,wxN.y+(wxf-.5)*.35);
-diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.62,.68,.78),vec3(.84,.87,.92),smoothstep(.2,.75,wxf)),wxs);roughnessFactor=mix(roughnessFactor,.88,wxs);metalnessFactor*=1.-wxs;
-#endif
+if(uWx.y>0.){float wxw=uWx.y*smoothstep(-.2,.7,wxN.y);diffuseColor.rgb*=1.-.36*wxw;roughnessFactor=mix(roughnessFactor,mix(.5,.16,smoothstep(.5,.72,wxf)),wxw*.85);}
+if(uWx.x>0.){float wxs=smoothstep(1.05-1.4*uWx.x,1.35-1.4*uWx.x,wxf)*smoothstep(.3,.72,wxN.y+(wxf-.5)*.35);
+diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.62,.68,.78),vec3(.84,.87,.92),smoothstep(.2,.75,wxf)),wxs);roughnessFactor=mix(roughnessFactor,.88,wxs);metalnessFactor*=1.-wxs;}
 }
 #endif
 `})();
@@ -1332,11 +1331,12 @@ async function loadWeather(){
     WX.txt=`${j.temp.toLocaleString("pl-PL",{maximumFractionDigits:0}).replace("-0","0")}°C, ${name}${depth>=.01?`, śnieg leży (ok. ${Math.round(depth*100)} cm)`:""}`;
   }catch(e){return}  // brak pogody = zwykła sceneria
   applyWeather()}
-let wxKey="",wxImgw=false;
+let wxInit=false,wxImgw=false;
 function applyWeather(){
   const w=$("wx");if(w)w.innerHTML=WX.txt?`Pogoda teraz w Siedliszczu: <b>${esc(WX.txt)}</b>. Widok na cmentarzu dopasowuje się do niej. Na podstawie danych <a href="https://www.met.no/en" target="_blank" rel="noopener">MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.pl" target="_blank" rel="noopener">CC BY 4.0</a>).${wxImgw?" Pomiar ze stacji Bezek: źródłem pochodzenia danych jest Instytut Meteorologii i Gospodarki Wodnej – Państwowy Instytut Badawczy. Dane Instytutu Meteorologii i Gospodarki Wodnej – Państwowego Instytutu Badawczego zostały przetworzone.":""}`:"";
-  if(!GL.ready)return;const S=WX.cover>.02?WX.cover.toFixed(2):"",W=WX.wet>.05&&WX.cover<.5?WX.wet.toFixed(2):"",key=S+"|"+W;
-  if(key!==wxKey){wxKey=key;const seen=new Set;scene.traverse(o=>{for(const m of[].concat(o.material||[])){if(!m.isMeshStandardMaterial||m.transparent||seen.has(m))continue;seen.add(m);m.defines=m.defines||{};delete m.defines.SNOWA;delete m.defines.WETA;if(S)m.defines.SNOWA=S;if(W)m.defines.WETA=W;m.needsUpdate=true}});if(tufts)tufts.visible=WX.cover<.45}
+  if(!GL.ready)return;WXU.x=WX.cover>.02?WX.cover:0;WXU.y=WX.wet>.05&&WX.cover<.5?WX.wet:0;
+  if(!wxInit){wxInit=true;scene.traverse(o=>{for(const m of[].concat(o.material||[]))if(m.isMeshStandardMaterial&&m.transparent){m.defines=m.defines||{};m.defines.BEZWX=1;m.needsUpdate=true}})}  // szkło i napisy bez śniegu
+  for(const m of tufts||[])m.material.visible=WX.cover<.45;
   buildPrecip();sndRain();applyNight()}
 function buildPrecip(){
   if(precip){scene.remove(precip);precip.geometry.dispose();precip.material.dispose();precip=null}
@@ -1362,6 +1362,9 @@ function twigTex(birch){const c=document.createElement("canvas");c.width=c.heigh
   const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t}
 let TREE_MATS=null;
 /* okolica do ok. 300 m: zdjęcie lotnicze i wysokości z Geoportalu (GUGiK), domy, drogi i słupy z OpenStreetMap; dane: scripts/okolica */
+// daleki las: im dalej, tym mniej koron (kolejność jest wymieszana, więc nie robią się dziury)
+const LAS=[];
+function lasStep(){for(const L of LAS){const d=Math.hypot(L.x-camera.position.x,L.z-camera.position.z)-L.R,k=mode!=="walk"?1:Math.max(.4,Math.min(1,1.3-d/260));L.m.count=Math.max(1,Math.ceil(L.n/L.q*k)*L.q);if(L.m.count>L.n)L.m.count=L.n}}
 function buildOkolica(){
   if(!OKO)return;const[ix,iz,iw,ih]=OKO.img,H=OKO.hgt,X1=H.x+(H.nx-1)*H.step,Z1=H.z+(H.nz-1)*H.step,col=new THREE.Color();
   // teren: rzadka siatka daleko, gęsta przy zdjęciu z drona; środek zostaje dla dokładnego terenu cmentarza
@@ -1400,17 +1403,17 @@ function buildOkolica(){
   {const pm=Std({color:"#9b978d",roughness:.9}),wp=[],top=(x,z)=>[x,groundY(x,z)+9,z];for(const L of OKO.linie){L.forEach(([x,z])=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.11,.17,9.4,7),pm);m.position.set(x,groundY(x,z)+4.5,z);scene.add(m)});
       for(let i=0;i<L.length-1;i++){const a=top(...L[i]),b=top(...L[i+1]),dx=b[0]-a[0],dz=b[2]-a[2],D=Math.hypot(dx,dz)||1;for(const o of[-.5,0,.5])for(let k=0;k<8;k++)for(const e of[k/8,(k+1)/8])wp.push(a[0]+dx*e-dz/D*o,a[1]+(b[1]-a[1])*e-4*e*(1-e)*D*.018,a[2]+dz*e+dx/D*o)}}
     const lg=new THREE.BufferGeometry();lg.setAttribute("position",new THREE.Float32BufferAttribute(wp,3));scene.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:"#33363a",transparent:true,opacity:.65})))}
-  // las: korony w kawałkach 220 m, żeby to, czego nie widać, nie było rysowane
+  // las: korony w kawałkach 130 m, żeby to, czego nie widać, nie było rysowane
   const FM=TREE_MATS.map(m=>{const c=m.clone();c.onBeforeCompile=m.onBeforeCompile;c.customProgramCacheKey=()=>"las"+m.uuid;c.alphaTest=m.alphaTest*.35;return c});
   const cg=[crownGeo(LOW?16:30,91),crownGeo(LOW?16:30,1777)],tg=new THREE.CylinderGeometry(.07,.2,1,5,1,true),tm=Std({color:"#6a5a48",roughness:.95}),B={};
-  OKO.drzewa.forEach((t,i)=>{if(LOW&&i%2)return;const k=(t[0]/220|0)+","+(t[1]/220|0)+","+t[3]+","+(t[0]<0)+(t[1]<0);(B[k]=B[k]||[]).push(t)});
-  for(const k in B){const L=B[k],ty=L[0][3],mat=FM[ty],cr=new THREE.InstancedMesh(cg[ty&1],mat,L.length*(ty===2?1:2)),tr=new THREE.InstancedMesh(tg,tm,L.length);let n=0,cx=0,cz=0;
+  OKO.drzewa.forEach((t,i)=>{if(LOW&&i%2)return;const k=Math.floor(t[0]/130)+","+Math.floor(t[1]/130)+","+t[3];(B[k]=B[k]||[]).push(t)});
+  for(const k in B){const L=B[k].map((t,i)=>[(i*.6180339)%1,t]).sort((a,b)=>a[0]-b[0]).map(e=>e[1]),ty=L[0][3],mat=FM[ty],cr=new THREE.InstancedMesh(cg[ty&1],mat,L.length*(ty===2?1:2)),tr=new THREE.InstancedMesh(tg,tm,L.length);let n=0,cx=0,cz=0;
     for(const t of L){cx+=t[0];cz+=t[1]}cx/=L.length;cz/=L.length;cr.position.set(cx,0,cz);tr.position.set(cx,0,cz);let R=0;
     L.forEach(([x,z,s],i)=>{const y=groundY(x,z),h=s*(ty===2?2.6:2.3),px=x-cx,pz=z-cz;R=Math.max(R,Math.hypot(px,pz)+s);
       DUMMY.rotation.set(0,i,0);DUMMY.position.set(px,y+h*.3-.1,pz);DUMMY.scale.set(1,h*.6+.2,1);DUMMY.updateMatrix();tr.setMatrixAt(i,DUMMY.matrix);
       for(let q=0;q<(ty===2?1:2);q++){const f=((i*7+q*13)%11)/11-.5;DUMMY.rotation.set(f*.4,i*2.1+q,f*.3);DUMMY.position.set(px+f*s*.6,y+(ty===2?h*.55:h*(.6+q*.2)),pz-f*s*.5);const r=ty===2?s*.55:s*(q?.72:.95);DUMMY.scale.set(r,ty===2?h*.48:r*(ty===1?1.25:.95),r);DUMMY.updateMatrix();cr.setMatrixAt(n,DUMMY.matrix);
         const v=((i*37+q*5)%17)/17;cr.setColorAt(n++,(ty===2?col.setHSL(.29+v*.04,.3,.2+v*.06):BARE?col.setHSL(.07+v*.03,.12+v*.1,(ty?.66:.5)+v*.12):col.setHSL(.2+v*.09,.3+v*.18,(ty?.46:.33)+v*.12)).convertSRGBToLinear())}});
-    for(const m of[cr,tr]){m.geometry=m.geometry.clone();m.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,8,0),R+14);m.castShadow=false;m.receiveShadow=false;scene.add(m)}}
+    for(const m of[cr,tr]){m.geometry=m.geometry.clone();m.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,8,0),R+14);m.frustumCulled=true;m.castShadow=false;m.receiveShadow=false;scene.add(m);LAS.push({m,n:m.count,x:cx,z:cz,R,q:m===cr&&ty!==2?2:1})}}
 }
 /* latarnie: strona ulicy wynika ze zdjęć (na jezdni od strony cmentarza nie ma cienia słupów), odstępy są przybliżone */
 const LAMPY=[22,57,92,127,162,197,231,267,302];let lampG=null;
@@ -1446,16 +1449,26 @@ function buildTufts(){
   for(let i=0;i<14;i++){const a=r()*6.28,d=r()*.15,x=Math.cos(a)*d,z=Math.sin(a)*d,h=.035+r()*.06,lx=(r()-.5)*.09,lz=(r()-.5)*.09,w=.008;
     pos.push(x-w,0,z,x+w,0,z,x+lx,h,z+lz);for(const c of[.85,.85,1.2])col.push(c,c,c);for(let j=0;j<3;j++)nor.push(0,1,0)}
   const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
-  tufts=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide,envMapIntensity:.35}),6500);tufts.material.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);geometryNormal=normal;").replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*.16;")};tufts.receiveShadow=false;tuftKey="";
-  const c=new THREE.Color();for(let i=0;i<6500;i++)tufts.setColorAt(i,c.setHSL(.2+((i*.6180339)%1)*.07,.42,.5+((i*.3819)%1)*.12).convertSRGBToLinear());tufts.count=0;scene.add(tufts)}
-function updateTufts(px,pz){
-  if(!tufts||!GROUND_MASK)return;const cx=Math.round(px/4),cz=Math.round(pz/4),k=cx+","+cz;if(k===tuftKey)return;tuftKey=k;
-  const{data,w,h}=GROUND_MASK,R=13,STEP=.3;let n=0;
-  for(let ix=Math.floor((cx*4-R)/STEP);ix*STEP<cx*4+R&&n<6500;ix++)for(let iz=Math.floor((cz*4-R)/STEP);iz*STEP<cz*4+R&&n<6500;iz++){
+  // źdźbła wyrastają płynnie od ok. 14 m, więc nie wyskakują przed idącym
+  const mt=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,side:THREE.DoubleSide,envMapIntensity:.35});mt.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\ntransformed*=1.-smoothstep(9.5,14.,distance((modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz,cameraPosition));");sh.fragmentShader=sh.fragmentShader.replace("#include <normal_fragment_begin>","#include <normal_fragment_begin>\nnormal=normalize(vNormal);geometryNormal=normal;").replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*.16;")};
+  g.boundingSphere=new THREE.Sphere(new THREE.Vector3(),3.6);const c=new THREE.Color(),N=TN*TN,ca=new THREE.InstancedBufferAttribute(new Float32Array(N*3),3);for(let i=0;i<N;i++){c.setHSL(.2+((i*.6180339)%1)*.07,.42,.5+((i*.3819)%1)*.12).convertSRGBToLinear();ca.setXYZ(i,c.r,c.g,c.b)}
+  tufts=[];tuftKey="";for(let i=0;i<60;i++){const m=new THREE.InstancedMesh(g,mt,N);m.instanceColor=ca;m.frustumCulled=true;m.receiveShadow=false;m.visible=false;m.userData.k=null;scene.add(m);tufts.push(m)}}
+// trawa w kafelkach 4 m: kamera pomija te za plecami, a na klatkę powstają najwyżej dwa nowe
+const TT=4,TN=13;let tuftQ=[];
+function tuftTile(m,tx,tz){
+  const{data,w,h}=GROUND_MASK,STEP=TT/TN,X=(tx+.5)*TT,Z=(tz+.5)*TT,Y=groundY(X,Z);let n=0;
+  for(let ix=tx*TN;ix<(tx+1)*TN;ix++)for(let iz=tz*TN;iz<(tz+1)*TN;iz++){
     const h1=(Math.sin(ix*127.1+iz*311.7)*43758.5453%1+1)%1,h2=(Math.sin(ix*269.5+iz*183.3)*43758.5453%1+1)%1,x=(ix+h1)*STEP,z=(iz+h2)*STEP,mx=x*4|0,mz=z*4|0;
     if(mx<0||mz<0||mx>=w||mz>=h)continue;const o=(mz*w+mx)*4;if(data[o+1]<90||data[o]>90||h2>data[o+1]/255)continue;
-    DUMMY.position.set(x,groundY(x,z),z);DUMMY.rotation.set(0,h1*6,0);const s=.6+h2*.8;DUMMY.scale.set(s,s,s);DUMMY.updateMatrix();tufts.setMatrixAt(n++,DUMMY.matrix)}
-  tufts.count=n;tufts.instanceMatrix.needsUpdate=true}
+    DUMMY.position.set(x-X,groundY(x,z)-Y,z-Z);DUMMY.rotation.set(0,h1*6,0);const s=.6+h2*.8;DUMMY.scale.set(s,s,s);DUMMY.updateMatrix();m.setMatrixAt(n++,DUMMY.matrix)}
+  m.position.set(X,Y,Z);m.count=n;m.instanceMatrix.needsUpdate=true;m.visible=n>0}
+function updateTufts(px,pz){
+  if(!tufts||!GROUND_MASK)return;const cx=Math.floor(px/2),cz=Math.floor(pz/2),k=cx+","+cz;
+  if(k!==tuftKey){if(!tuftKey)for(const m of tufts){m.userData.k=null;m.visible=false}tuftKey=k;
+    const W=[];for(let i=Math.floor((px-16)/TT);i*TT<px+16;i++)for(let j=Math.floor((pz-16)/TT);j*TT<pz+16;j++){const d=Math.hypot((i+.5)*TT-px,(j+.5)*TT-pz);if(d<16)W.push([d,i,j,i+","+j])}
+    const need=new Set(W.map(e=>e[3])),have=new Set;for(const m of tufts){if(m.userData.k===null)continue;if(need.has(m.userData.k))have.add(m.userData.k);else{m.userData.k=null;m.visible=false}}
+    tuftQ=W.filter(e=>!have.has(e[3])).sort((a,b)=>a[0]-b[0])}
+  for(let i=0;i<2&&tuftQ.length;i++){const e=tuftQ.shift(),m=tufts.find(m=>m.userData.k===null);if(!m)break;m.userData.k=e[3];tuftTile(m,e[1],e[2])}}
 function shapeOf(pts){const sh=new THREE.Shape();pts.forEach((p,i)=>i?sh.lineTo(p[0],-p[1]):sh.moveTo(p[0],-p[1]));sh.closePath();return sh}
 function place(o,g,lx,ly,lz,extraYaw=0){const c=Math.cos(g.yaw),s=Math.sin(g.yaw),x=g.x+lx*c+lz*s,z=g.z-lx*s+lz*c;o.position.set(x,ly+(g.gy!==undefined?g.gy:groundY(x,z)),z);o.rotation.set(0,g.yaw+extraYaw,0)}
 /* gdy grafika padnie: raz przechodzimy na lekki tryb, a jeśli i on nie działa – mapa i przycisk ponowienia */
@@ -1660,12 +1673,19 @@ function buildCandles(){
   const q=new THREE.PlaneGeometry(1,1);flameI=new THREE.InstancedMesh(q,flameMat(false),n);haloI=new THREE.InstancedMesh(q,flameMat(true),n);
   capI.castShadow=false;glassI.renderOrder=1;haloI.renderOrder=2;flameI.renderOrder=3;
   for(const m of[glassI,capI,flameI,haloI]){m.count=0;scene.add(m)}}
+let ZNICZE=[],zKey="";
 function setCandles(){
-  if(!glassI)return;let n=0;const col=new THREE.Color();
+  if(!glassI)return;ZNICZE=[];zKey="";
   for(const g of GR){if(!hasCandle(g))continue;const flat=g.shape===4,off=flat?g.W*.36:((g.id%3)-1)*.28,y=onTop(g),z=flat?g.L*.36:g.L*.47-.85,
-      put=(m,dx,dy,dz,s)=>{place(DUMMY,g,off+dx,y+dy,z+dz);DUMMY.scale.set(s,s,s);DUMMY.updateMatrix();m.setMatrixAt(n,DUMMY.matrix)};
-    put(glassI,0,0,0,1.15);put(capI,0,0,0,1.15);put(flameI,0,.3,0,1);put(haloI,0,.24,0,1);glassI.setColorAt(n,col.copy(lin(candleColor(g))));n++}
-  for(const m of[glassI,capI,flameI,haloI]){m.count=n;m.instanceMatrix.needsUpdate=true}if(glassI.instanceColor)glassI.instanceColor.needsUpdate=true}
+      put=(dy,s)=>{place(DUMMY,g,off,y+dy,z);DUMMY.scale.set(s,s,s);DUMMY.updateMatrix();return DUMMY.matrix.clone()};
+    ZNICZE.push({x:g.x,z:g.z,c:lin(candleColor(g)).clone(),m:[put(0,1.15),put(0,1.15),put(.3,1),put(.24,1)]})}
+  candleStep()}
+// w czasie spaceru rysowane są tylko znicze w pobliżu (nocą dalej, bo widać światełka); z góry wszystkie
+function candleStep(){
+  if(!glassI)return;const w=mode==="walk",px=Math.round(player.x/8),pz=Math.round(player.z/8),k=w?px+","+pz+night:"all";if(k===zKey)return;zKey=k;
+  const R=night?130:60,I=[glassI,capI,flameI,haloI];let n=0;
+  for(const c of ZNICZE){if(w&&Math.hypot(c.x-px*8,c.z-pz*8)>R)continue;for(let i=0;i<4;i++)I[i].setMatrixAt(n,c.m[i]);glassI.setColorAt(n++,c.c)}
+  for(const m of I){m.count=n;m.instanceMatrix.needsUpdate=true}if(glassI.instanceColor)glassI.instanceColor.needsUpdate=true}
 /* ---- kwiaty: bukiety z płatków w wazonach i wieńce z gałązek (tylko przy grobach, które miały kwiaty) ---- */
 function mergeTris(tris){const pos=[],col=[];for(const[pts,c]of tris)for(const p of pts){pos.push(...p);col.push(c,c,c)}const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("color",new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();return g}
 // kwiat: n płatków wokół środka (cx,cy,cz)
@@ -1766,20 +1786,23 @@ function paintLabel(Lb,g){
       x.fillStyle=gold?"#e8c87e":"#151515";x.fillText(l[0],cx,y+hgt/2)}return y+hgt};
   let y0=(CH-need*f)/2;for(const l of H)y0=draw(l,CW/2,y0);
   cols.forEach((c,i)=>{const cx=pad+colW/2+i*(colW+CW*.04);let y=y0;for(const l of c)y=draw(l,cx,y)});
-  Lb.tex.needsUpdate=true;Lb.id=g.id;Lb.A=A;const mt=Lb.m.material;mt.metalness=gold?.7:0;mt.roughness=gold?.3:.6;mt.emissiveMap=night?Lb.tex:null;mt.emissive.set(night?"#e8c878":"#000000");mt.emissiveIntensity=night?.9:0;mt.needsUpdate=true}
-function updateLabels(){
-  for(const o of NEAR_ONLY)o.im.visible=o.c.distanceTo(camera.position)<o.r;
-  const near=[];const cx=Math.floor(player.x/6),cz=Math.floor(player.z/6);
-  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(const g of GRID[(cx+i)+","+(cz+j)]||[]){const d=Math.hypot(g.x-player.x,g.z-player.z);if(d<16&&!g.noLabel)near.push([d,g])}
-  near.sort((a,b)=>a[0]-b[0]);const want=near.slice(0,labels.length).map(n=>n[1]);
-  const ids=new Set(want.map(g=>g.id)),free=labels.filter(Lb=>!ids.has(Lb.id)),have=new Set(labels.map(Lb=>Lb.id));
-  for(const g of want){if(have.has(g.id))continue;const Lb=free.pop();if(!Lb)break;paintLabel(Lb,g)}
-  for(const Lb of labels){if(Lb.id<0||!ids.has(Lb.id)){Lb.m.visible=false;continue}const g=GR[Lb.id];
-    const zf=g.L*.47-(g.old?.3:.18)-.124-(g.old?.1:0),A=Lb.A||labelArea(g);
+  Lb.tex.needsUpdate=true;Lb.id=g.id;Lb.A=A;const mt=Lb.m.material;mt.metalness=gold?.7:0;mt.roughness=gold?.3:.6;const em=night?Lb.tex:null,zm=!!mt.emissiveMap!==!!em;mt.emissiveMap=em;mt.emissive.set(night?"#e8c878":"#000000");mt.emissiveIntensity=night?.9:0;if(zm)mt.needsUpdate=true}
+let LAB_Q=[],LAB_IDS=new Set;
+function placeLabel(Lb){const g=GR[Lb.id];    const zf=g.L*.47-(g.old?.3:.18)-.124-(g.old?.1:0),A=Lb.A||labelArea(g);
     if(A.flat){place(Lb.m,g,0,g.top+.006,0,Math.PI);Lb.m.rotateX(-Math.PI/2);Lb.m.scale.set(A.w,A.h,1)}
     else if(A.cross){// krzyż: tablica leżąca ukośnie na płycie przed krzyżem
       place(Lb.m,g,0,g.mound?.3:g.frame?.22:g.top+.03,zf-.42,Math.PI);Lb.m.rotateX(-1.05);Lb.m.scale.set(A.w,A.h,1)}
     else{place(Lb.m,g,0,A.yc,zf,Math.PI);Lb.m.scale.set(A.w,A.h,1)}Lb.m.visible=true}
+function labelStep(){while(LAB_Q.length){const g=LAB_Q.shift();if(labels.some(Lb=>Lb.id===g.id))continue;const Lb=labels.find(Lb=>!LAB_IDS.has(Lb.id));if(!Lb)return;paintLabel(Lb,g);placeLabel(Lb);return}}
+function updateLabels(){
+  lasStep();candleStep();
+  for(const o of NEAR_ONLY)o.im.visible=o.c.distanceTo(camera.position)<o.r;
+  const near=[];const cx=Math.floor(player.x/6),cz=Math.floor(player.z/6);
+  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++)for(const g of GRID[(cx+i)+","+(cz+j)]||[]){const d=Math.hypot(g.x-player.x,g.z-player.z);if(d<16&&!g.noLabel)near.push([d,g])}
+  near.sort((a,b)=>a[0]-b[0]);const want=near.slice(0,labels.length).map(n=>n[1]);
+  const ids=new Set(want.map(g=>g.id)),have=new Set(labels.map(Lb=>Lb.id));
+  LAB_IDS=ids;LAB_Q=want.filter(g=>!have.has(g.id));  // brakujące napisy maluje labelStep, po jednym na klatkę
+  for(const Lb of labels){if(Lb.id<0||!ids.has(Lb.id)){Lb.m.visible=false;continue}placeLabel(Lb)}
   if(night){const lit=near.filter(e=>hasCandle(e[1])).slice(0,candleLights.length);
     candleLights.forEach((pl,i)=>{const e=lit[i];if(e){place(pl,e[1],((e[1].id%3)-1)*.28,onTop(e[1])+.36,e[1].L*.47-.95);pl.intensity=1.0}else pl.intensity=0})}
   else candleLights.forEach(pl=>pl.intensity=0)}
@@ -2096,6 +2119,7 @@ function spawnRuch(kind){
   if(walk&&Math.random()<.65){const z=ZEBRY.filter(q=>(q-s)*dir>4).sort((a,b)=>(a-b)*dir)[0];if(z)v.zebra=z+(Math.random()-.5)*1.6}RUCH.push(v)}
 let stoiT=0,stoiP=[0,0];
 function traffic(dt){
+  if(!RUCH_TEST&&!MODEL_TEST)return;  // auta, rowery i piesi wyłączeni: spowalniali stronę (podgląd: ?ruch=auto,pieszy)
   if(MODEL_TEST){let v=RUCH[0];if(!v){const g=vehicle(MODEL_TEST);scene.add(g);v={g,ph:0};RUCH.push(v)}const S=(new URLSearchParams(location.search).get("kat")||"1.1")*1,[x,z]=STREET.at(190,1.6),y=groundY(x,z)+.1,R=MODEL_TEST==="furmanka"?6.2:MODEL_TEST==="auto"?5:2.7;v.ph+=dt*(RUCH_V[MODEL_TEST]||1);v.g.position.set(x,y,z);animV(v.g,v.ph,2);camera.position.set(x+Math.sin(S)*R,y+1.7,z+Math.cos(S)*R);camera.lookAt(x,y+.85,z);$("intro").classList.add("out");return}
   if(reduceMotion||mode==="fly")return;const bad=WX.snow>0||WX.cover>.3||WX.rain>.5;
   if((ruchT-=dt)<0){ruchT=(9+Math.random()*20)*(night?2.5:1)*(bad?1.6:1);if(RUCH.length<(LOW?4:8)){const r=Math.random();let k=r<.52?"auto":r<.67?"rower":r<.74?"hulajnoga":r<.93?"pieszy":"furmanka";if((bad||night)&&(k==="rower"||k==="hulajnoga"))k="auto";if(night&&k==="furmanka")k="auto";if(RUCH_TEST){const q=RUCH_TEST.split(",");k=q[Math.random()*q.length|0];ruchT=6}if(k!=="furmanka"||!RUCH.some(v=>v.kind===k))spawnRuch(k)}}
@@ -2143,7 +2167,7 @@ function loop(t){
     player.x=camera.position.x;player.z=camera.position.z;if(fly.t>=1)startWalk(fly.x,fly.z,fly.yaw,fly.pitch);shadowFollow(camera.position.x,camera.position.z)}
   else{
     const f=(keys.f?1:0)-(keys.b?1:0),turn=(keys.l?1:0)-(keys.r?1:0),str=(keys.sl?1:0)-(keys.sr?1:0);
-    player.yaw+=turn*1.8*dt;
+    player.yaw+=turn*1.8*dt;{const up=(keys.u?1:0)-(keys.d?1:0);if(up)player.pitch=Math.max(-.9,Math.min(.55,player.pitch+up*1.1*dt))}
     const wsp=4*(farFromGraves()?4:1);  // z dala od grobów (np. długa droga od bramy) idzie się 4x szybciej
     const tx=(-Math.sin(player.yaw)*f-Math.cos(player.yaw)*str)*wsp,tz=(-Math.cos(player.yaw)*f+Math.sin(player.yaw)*str)*wsp;
     player.vx+=(tx-player.vx)*Math.min(1,dt*7);player.vz+=(tz-player.vz)*Math.min(1,dt*7);
@@ -2168,19 +2192,25 @@ function loop(t){
   if(++okN===(LITE?4:60)){const zly=(renderer.info.programs||[]).find(p=>p.diagnostics&&p.diagnostics.runnable===false);if(zly){glFail("shader "+zly.name);return}}
   acc+=dt;acc2+=dt;
   if(acc>.15){acc=0;if(mode==="walk"){$("where").innerHTML=`<b>${esc(whereAt(player.x,player.z))}</b>`;drawMap()}if(nav!==null)navUpdate()}
-  if(acc2>.3&&mode!=="intro"){acc2=0;updateLabels()}
+  if(acc2>.3&&mode!=="intro"){acc2=0;updateLabels()}else if(mode!=="intro")labelStep();
   requestAnimationFrame(loop)}
 let shadowKey="";
 function shadowFollow(x,z){const s=sun.shadow.camera;if(s.right!==SHR){s.left=s.bottom=-SHR;s.right=s.top=SHR;s.updateProjectionMatrix();shadowKey=""}
   x=Math.round(x/3)*3;z=Math.round(z/3)*3;const k=x+","+z+","+night;if(k!==shadowKey){shadowKey=k;renderer.shadowMap.needsUpdate=true}
   const d=night?[.3,.5,-.6]:[-.55,.46,.8];sun.position.set(x+d[0]*90,d[1]*90+10,z+d[2]*90);sun.target.position.set(x,0,z)}
-// gdy klatki są za wolne: najpierw niższa rozdzielczość, potem bez cieni słońca (zostają cienie przy grobach)
-let perfT=0,perfN=0,perfStep=0;
-function perfGuard(dt){if(perfStep>1||document.hidden)return;perfT+=dt;perfN++;if(perfN<90)return;const avg=perfT/perfN;perfT=perfN=0;if(avg<.038)return;
-  if(perfStep++===0){renderer.setPixelRatio(Math.min(devicePixelRatio||1,1));resize()}else sun.castShadow=false}
+// gdy klatki są za wolne: w ruchu niższa rozdzielczość (stopniowo), a po zatrzymaniu znów pełna ostrość; na końcu bez cieni słońca
+let perfT=0,perfN=0,perfStep=0,perfPR=0,perfQ=0,stillT=0,walkT=0;
+function perfGuard(dt){
+  if(document.hidden)return;if(!perfPR)perfPR=perfQ=renderer.getPixelRatio();
+  const ruch=drag||Math.hypot(player.vx,player.vz)>.15||keys.f||keys.b||keys.l||keys.r||keys.sl||keys.sr||keys.u||keys.d;stillT=ruch?0:stillT+dt;
+  const pr=stillT>.35?perfPR:perfQ;if(Math.abs(renderer.getPixelRatio()-pr)>.01){renderer.setPixelRatio(pr);resize();perfT=perfN=0}
+  if(!ruch||(walkT+=dt)<3||perfStep>3)return;  // pierwsze 3 s ruchu to jeszcze wczytywanie
+  perfT+=dt;perfN++;if(perfN<60)return;const avg=perfT/perfN;perfT=perfN=0;if(avg<(perfStep<3?.024:.036))return;
+  if(perfStep++<3)perfQ=Math.max(.7,Math.min(perfQ,1.2)*.87);else sun.castShadow=false}
 
 /* ============ STEROWANIE ============ */
-const KM={ArrowUp:"f",KeyW:"f",ArrowDown:"b",KeyS:"b",ArrowLeft:"l",ArrowRight:"r",KeyA:"sl",KeyD:"sr",KeyQ:"l",KeyE:"r"};
+// WSAD = chodzenie, strzałki = kamera (góra, dół, obrót)
+const KM={KeyW:"f",KeyS:"b",ArrowUp:"u",ArrowDown:"d",ArrowLeft:"l",ArrowRight:"r",KeyA:"sl",KeyD:"sr",KeyQ:"l",KeyE:"r"};
 addEventListener("keydown",e=>{if(!$("modal").hidden||!$("annModal").hidden||!$("photo").hidden||!$("addModal").hidden)return;if(e.target.closest&&e.target.closest("input,textarea,select"))return;
   const k=KM[e.code];if(!k)return;e.preventDefault();if(mode==="intro"){flyToPoint(PTS.find(p=>p.type==="wejscie")||DEFAULT_POINTS[1]);return}if(mode==="walk")keys[k]=1});
 addEventListener("keyup",e=>{const k=KM[e.code];if(k)keys[k]=0});
