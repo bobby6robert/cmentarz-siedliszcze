@@ -1,6 +1,6 @@
 // Praca bez zasięgu: najpierw sieć (dane zawsze świeże), a gdy jej nie ma – ostatnia zapisana kopia.
 const C="cmentarz-v1";
-const START=["./","groby.json","rodzaje.json","poprawki_kierunku.json","cechy.json","poprawki_danych.json","orto.jpg","manifest.webmanifest",
+const START=["./","groby.json","rodzaje.json","poprawki_kierunku.json","cechy.json","cechy3.json","poprawki_danych.json","orto.jpg","okolica.json","okolica.jpg","manifest.webmanifest",
 "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js","https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>Promise.all(START.map(u=>c.add(u).catch(()=>{})))))});
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>clients.claim())));
