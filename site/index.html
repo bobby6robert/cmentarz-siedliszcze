@@ -66,7 +66,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:18px;padding-blo
 @media (hover:hover) and (pointer:fine){.pad{opacity:.78}}
 .pad .up{grid-column:2}.pad .lt{grid-column:1;grid-row:2}.pad .dn{grid-column:2;grid-row:2}.pad .rt{grid-column:3;grid-row:2}
 .tip{left:50%;top:14px;transform:translateX(-50%);border-radius:999px;padding:6px 14px;font-size:14px;white-space:nowrap;pointer-events:none}
-.nogl{inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center}
+.nogl{inset:0;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center}.nogl>div{background:rgba(20,26,22,.88);color:#fff;border-radius:14px;padding:18px 16px;max-width:320px}.nogl p{margin:0 0 12px;color:#fff}.nogl .noglk{margin:12px 0 0;font-size:12px;opacity:.75;overflow-wrap:anywhere}
 .intro{inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:28px clamp(16px,4vw,48px);
   background:linear-gradient(180deg,rgba(6,8,10,0) 35%,rgba(6,8,10,.66));transition:opacity .35s ease}
 .intro.out{opacity:0;pointer-events:none}
@@ -460,8 +460,8 @@ footer{border-top:1px solid var(--line);padding-block:16px;color:var(--muted);fo
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="three.min.js"></script>
+<script src="qrcode.min.js"></script>
 <script>
 (function(){
 "use strict";
@@ -599,7 +599,12 @@ function norm(s){return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").
 const ago=t=>{const m=Math.round((Date.now()-t)/60000);if(m<1)return"przed chwilą";if(m<60)return m+" min temu";const h=Math.round(m/60);if(h<24)return h+" godz. temu";const d=Math.round(h/24);return d+(d===1?" dzień temu":" dni temu")};
 const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
 // słabsze urządzenia (telefony, mało pamięci): mniejsza rozdzielczość i mapa cieni, bez kęp trawy
-const LOW=(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4||(matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<800),SHR=LOW?20:28;
+// lekki tryb 3D: włącza się sam, gdy telefon nie uniósł pełnego widoku (?lekko=1 wymusza, ?lekko=0 wyłącza)
+const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}},QL=new URLSearchParams(location.search).get("lekko");
+if(QL==="0"){LS.set("cm-lekko",null);LS.set("cm-start",null)}
+{const s=+LS.get("cm-start");if(s&&Date.now()-s<6e5)LS.set("cm-lekko",String(Date.now()));LS.set("cm-start",null)}  // poprzednie uruchomienie widoku 3D zamknęło kartę
+const JUZ_LEKKO=Date.now()-(+LS.get("cm-lekko")||0)<6048e5,LITE=QL==="1"||JUZ_LEKKO;
+const LOW=LITE||(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4||(matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<800),SHR=LOW?20:28;
 let selected=null,night=false,mode="intro",nav=null,beam=null;
 const player={x:150,z:50,yaw:Math.PI,pitch:-.05,vx:0,vz:0,bob:0};
 const keys={};
@@ -1241,6 +1246,8 @@ function buildGround(){
         c=mix(c,sRGBToLinear(texture2D(tGrass,p*.34)).rgb,m.g);
         c*=(.86+n1*.3)*(.55+.45*texture2D(tAO,vG).r);diffuseColor.rgb*=c;}`)};
   for(const t of[T.pave,T.grass,T.sand,T.gravel])t.encoding=THREE.LinearEncoding;
+  if(LITE){const lm=new THREE.MeshStandardMaterial({roughness:.97,color:"#7f9a55"}),im=new Image();
+    im.onload=()=>{const c=document.createElement("canvas");c.width=c.height=1024;c.getContext("2d").drawImage(im,0,0,1024,1024);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;lm.map=t;lm.color.set("#ffffff");lm.needsUpdate=true};im.src="orto.jpg";return{mat:lm,T}}
   const photo=new Image();photo.onload=()=>{const m=groundMasks(photo);U.tMask.value.image=m.mask;U.tMask.value.needsUpdate=true};photo.src="orto.jpg";
   return{mat,T}}
 /* ---- drzewa: pień z konarami i korona z kęp liści; kępy trawy przy graczu ---- */
@@ -1422,19 +1429,33 @@ function updateTufts(px,pz){
   tufts.count=n;tufts.instanceMatrix.needsUpdate=true}
 function shapeOf(pts){const sh=new THREE.Shape();pts.forEach((p,i)=>i?sh.lineTo(p[0],-p[1]):sh.moveTo(p[0],-p[1]));sh.closePath();return sh}
 function place(o,g,lx,ly,lz,extraYaw=0){const c=Math.cos(g.yaw),s=Math.sin(g.yaw),x=g.x+lx*c+lz*s,z=g.z-lx*s+lz*c;o.position.set(x,ly+(g.gy!==undefined?g.gy:groundY(x,z)),z);o.rotation.set(0,g.yaw+extraYaw,0)}
+/* gdy grafika padnie: raz przechodzimy na lekki tryb, a jeśli i on nie działa – mapa i przycisk ponowienia */
+let glErr=null,glDead=false;
+function glFail(why,background){
+  if(glDead)return;glDead=true;LS.set("cm-start",null);console.warn("3D:",why);
+  const busy=["modal","annModal","addModal","photo"].some(i=>$(i)&&!$(i).hidden);
+  if(!background&&!LITE){LS.set("cm-lekko",String(Date.now()));if(LS.get("cm-lekko")&&!busy){location.reload();return}}
+  const d=document.createElement("div");d.className="ov nogl";d.innerHTML='<div><p></p><button type="button" class="btn">Włącz widok 3D ponownie</button><p class="noglk"></p></div>';
+  d.querySelector("p").textContent=background?"Telefon wyłączył widok 3D, gdy strona była w tle.":"Widok 3D nie uruchomił się na tym urządzeniu. Wyszukiwarka i mapa grobów działają dalej.";
+  d.querySelector(".noglk").textContent="Kod: "+String(why).slice(0,120);d.querySelector("button").onclick=()=>location.reload();
+  $("stage").appendChild(d);$("intro").classList.add("out");$("hud").hidden=false;if(!background)setView(true)}
+addEventListener("pagehide",()=>LS.set("cm-start",null));
 function startGL(){
   if(!window.THREE)throw 0;
   DUMMY=new THREE.Object3D();
-  renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:"high-performance"});
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,LOW?1.25:1.6));renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;  // scena stoi w miejscu – cienie liczone tylko po przejściu dalej
+  LS.set("cm-start",String(Date.now()));
+  for(const o of[{antialias:!LITE,powerPreference:LOW?"default":"high-performance"},{antialias:false},{antialias:false,precision:"mediump"}]){try{renderer=new THREE.WebGLRenderer({canvas:cv,...o});break}catch(e){glErr=e}}
+  if(!renderer)throw glErr;
+  cv.addEventListener("webglcontextlost",e=>{e.preventDefault();glFail("utrata grafiki",document.hidden)});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,LITE?1:LOW?1.25:1.6));renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+  renderer.shadowMap.enabled=!LITE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;  // scena stoi w miejscu – cienie liczone tylko po przejściu dalej
   scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(60,1,.1,1200);
   skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:{top:{value:new THREE.Color()},hor:{value:new THREE.Color()},bot:{value:new THREE.Color()},sunDir:{value:new THREE.Vector3()},sunCol:{value:new THREE.Color()},stars:{value:0},cloud:{value:.8}},
     vertexShader:"varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);gl_Position.z=gl_Position.w;}",
     fragmentShader:"uniform vec3 top,hor,bot,sunCol,sunDir;uniform float stars,cloud;varying vec3 vD;float h(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,45.164)))*43758.5453);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(vec3(i,1.0)),h(vec3(i+vec2(1.0,0.0),1.0)),f.x),mix(h(vec3(i+vec2(0.0,1.0),1.0)),h(vec3(i+vec2(1.0,1.0),1.0)),f.x),f.y);}void main(){vec3 d=normalize(vD);float y=d.y;vec3 c=y>0.0?mix(hor,top,pow(y,0.55)):mix(hor,bot,pow(-y,0.4));float s=max(dot(d,normalize(sunDir)),0.0);if(y>0.0&&cloud>0.0){vec2 q=d.xz/(y+0.16)*1.5;float f=vn(q)*0.55+vn(q*2.7)*0.28+vn(q*6.3)*0.17;float k=smoothstep(0.48,0.82,f)*smoothstep(0.015,0.18,y)*cloud;c=mix(c,mix(hor*1.05,vec3(0.86,0.84,0.82),0.55),k);}c+=sunCol*(pow(s,900.0)*1.4+pow(s,40.0)*0.11+pow(s,5.0)*0.035);c=min(c,vec3(0.86));if(stars>0.0&&y>0.05){vec3 q=floor(d*420.0);float st=step(0.9975,h(q));c+=vec3(st)*stars*smoothstep(0.05,0.4,y);}gl_FragColor=vec4(c,1.0);}"});
   sky=new THREE.Mesh(new THREE.SphereGeometry(1000,32,16),skyMat);scene.add(sky);
   hemi=new THREE.HemisphereLight("#cfe0ff","#4b5a35",.6);scene.add(hemi);
-  sun=new THREE.DirectionalLight("#ffd9a8",2.1);sun.castShadow=true;sun.shadow.mapSize.set(LOW?1024:2048,LOW?1024:2048);
+  sun=new THREE.DirectionalLight("#ffd9a8",2.1);sun.castShadow=!LITE;sun.shadow.mapSize.set(LOW?1024:2048,LOW?1024:2048);
   const sc=sun.shadow.camera;sc.left=-40;sc.right=40;sc.top=40;sc.bottom=-40;sc.near=1;sc.far=320;sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;scene.add(sun,sun.target);
   scene.fog=new THREE.Fog("#e2c7a2",60,560);pmrem=new THREE.PMREMGenerator(renderer);
   const add=(geo,mat,x,y,z,o={})=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);if(o.rx)m.rotation.x=o.rx;if(o.ry)m.rotation.y=o.ry;m.receiveShadow=o.rs!==false;m.castShadow=!!o.cs;scene.add(m);return m};
@@ -1535,7 +1556,7 @@ function tiler(){
         if(b.a.length)geo.setAttribute("aMat",new THREE.InstancedBufferAttribute(new Float32Array(b.a),4));
         const c=b.p.reduce((s,p)=>s.add(p),new THREE.Vector3()).divideScalar(n),sp=new THREE.Sphere(c,Math.max(...b.p.map(p=>p.distanceTo(c)))+(b.mat.userData.depth?22:2.5));geo.boundingSphere=sp;
         const im=new THREE.InstancedMesh(geo,b.mat,n);for(let i=0;i<n;i++){im.setMatrixAt(i,b.m[i]);im.setColorAt(i,col.copy(b.c[i]))}
-        im.frustumCulled=true;if(b.mat.userData.depth)im.customDepthMaterial=b.mat.userData.depth;im.castShadow=b.cast;im.receiveShadow=true;scene.add(im);if(b.far)NEAR_ONLY.push({im,c,r:sp.radius+b.far});
+        im.frustumCulled=true;if(b.mat.userData.depth)im.customDepthMaterial=b.mat.userData.depth;im.castShadow=b.cast;im.receiveShadow=true;scene.add(im);if(b.far){im.visible=false;NEAR_ONLY.push({im,c,r:sp.radius+b.far})}
         if(b.pick){im.userData.ids=b.ids;const unit=UNIT_SPHERE();im.raycast=function(rc,out){geo.boundingSphere=unit;THREE.InstancedMesh.prototype.raycast.call(this,rc,out);geo.boundingSphere=sp};headMeshes.push(im)}}}}}
 function buildGraves(){
   const tex=stoneTex(),stone=stoneMat(tex,false),edge=stoneMat(tex,true),earth=new THREE.MeshStandardMaterial({roughness:1,map:canvasTex(256,speckle("#d8d8d8",["#8d8d8d","#ffffff","#707070","#bdbdbd"],4200,3.5),[3,4])});
@@ -2077,7 +2098,11 @@ function ruchSnd(v,d){if(!snd||!sndOn||snd.a.state!=="running")return;const a=sn
   if(v.kind==="auto"){if(!v.snd){const src=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();src.buffer=snd.white;src.loop=true;f.type="lowpass";g.gain.value=0;src.connect(f).connect(g).connect(snd.out);src.start();v.snd={src,f,g}}
     v.snd.g.gain.setTargetAtTime(d>120?0:.16/(1+d*d/170)*Math.min(1,v.cur/6+.2)*(WX.wet>.3?1.6:1),a.currentTime,.12);v.snd.f.frequency.setTargetAtTime(320+1500/(1+d/14),a.currentTime,.12)}
   else if(v.kind==="furmanka"&&d<70){const k=Math.floor(v.ph/.5);if(k!==v.hoof){v.hoof=k;const t=a.currentTime,s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=snd.white;f.type="bandpass";f.frequency.value=k%2?820:1050;f.Q.value=5;g.gain.setValueAtTime(.5/(1+d*d/140),t);g.gain.exponentialRampToValueAtTime(.0005,t+.07);s.connect(f).connect(g).connect(snd.out);s.start(t,Math.random()*.3,.1)}}}
+let okN=0,introT=-1e9;
 function loop(t){
+  if(glDead)return;
+  // z lotu ptaka na telefonie rysujemy rzadziej – pełny cmentarz naraz to największe obciążenie
+  if(mode==="intro"&&LOW){if(t-introT<(LITE?(ORB.pts.size?90:1500):45)){requestAnimationFrame(loop);return}introT=t}
   const dt=Math.min(.05,(t-last)/1000);last=t;
   sky.position.copy(camera.position);
   if(mode==="intro"){if(ORB.pts.size)ORB.hold=3;else if(ORB.hold>0)ORB.hold-=dt;else if(!reduceMotion)introA+=dt;const a=aerialPose(introA);camera.position.copy(a.p);camera.lookAt(a.t);
@@ -2108,7 +2133,8 @@ function loop(t){
   if(night){const k=Math.max(0,Math.min(1,(camera.position.y-6)/30));scene.fog.near=14+k*170;scene.fog.far=130+k*750;hemi.intensity=.18+k*.75;sun.intensity=.32+k*.75}  // z góry noc jest księżycowa, żeby było widać cały cmentarz
   if(precip){const p=precip.material.uniforms;p.uT.value=reduceMotion?0:(t*.001)%2400;p.uC.value.copy(camera.position);p.uH.value=renderer.domElement.height}
   if(mode==="walk")perfGuard(dt);
-  renderer.render(scene,camera);
+  try{renderer.render(scene,camera)}catch(e){glFail(e&&e.message||e);return}
+  if(++okN===(LITE?4:60)){LS.set("cm-start",null);const zly=(renderer.info.programs||[]).find(p=>p.diagnostics&&p.diagnostics.runnable===false);if(zly){glFail("shader "+zly.name);return}}
   acc+=dt;acc2+=dt;
   if(acc>.15){acc=0;if(mode==="walk"){$("where").innerHTML=`<b>${esc(whereAt(player.x,player.z))}</b>`;drawMap()}if(nav!==null)navUpdate()}
   if(acc2>.3&&mode!=="intro"){acc2=0;updateLabels()}
@@ -2224,7 +2250,7 @@ okoP.then(()=>Promise.all([window.__GROBY__?Promise.resolve(window.__GROBY__):fe
   PHOTO=new Image();PHOTO.onload=()=>{mapCache=null;drawMap()};PHOTO.src="orto.jpg";
   introP.textContent=introText+` Na cmentarzu jest ${GR.length.toLocaleString("pl-PL")} grobów i ${PERSONS.length.toLocaleString("pl-PL")} osób pochowanych.`;$("gates").hidden=false;
   try{startGL();const a=aerialPose(introA);camera.position.copy(a.p);camera.lookAt(a.t)}
-  catch(e){$("stage").insertAdjacentHTML("beforeend",'<div class="ov nogl">Ta przeglądarka nie pokazuje widoku 3D. Użyj mapy.</div>');$("intro").classList.add("out");$("hud").hidden=false;setView(true)}
+  catch(e){glFail(e&&e.message||"brak biblioteki 3D")}
   onMemoryChange();$("q").dispatchEvent(new Event("input"));if(!EDIT)detectHere();autoNight();setInterval(autoNight,6e4);loadWeather();setInterval(()=>{if(!document.hidden)loadWeather()},9e5);
   {const q=new URLSearchParams(location.search).get("stan");if(q&&GL.ready){const[x,z,y]=q.split(",").map(Number);$("intro").classList.add("out");$("hud").hidden=false;setView(false);startWalk(x,z,y||0)}}  // podgląd do sprawdzania: ?stan=x,z,kierunek
   const unhash=t=>{try{return decodeURIComponent(t)}catch(e){return t}};
