@@ -472,7 +472,9 @@ function okoY(x,z){const H=OKO.hgt,fx=Math.max(0,Math.min(H.nx-1.001,(x-H.x)/H.s
   return((c[j*n+i]*(1-u)+c[j*n+i+1]*u)*(1-v)+(c[(j+1)*n+i]*(1-u)+c[(j+1)*n+i+1]*u)*v)/100}
 // rów z wodą (przebieg wg OpenStreetMap i zdjęć): wzdłuż Szpitalnej na wschód od bramy głównej, przepustem pod ulicą na północ i dalej na południe
 const DITCH=[[[253.6,103.4],[274,114.6],[294.5,126],[291,210],[287,268]],[[258,84],[281,-8]]].map(L=>{for(let k=0;k<3;k++){const o=[L[0]];for(let i=0;i<L.length-1;i++){const[a,b]=L[i],[c,d]=L[i+1];o.push([a*.75+c*.25,b*.75+d*.25],[a*.25+c*.75,b*.25+d*.75])}o.push(L[L.length-1]);L=o}return L});  // zakręty zaokrąglone
-function ditchD(x,z){let d=99;for(const L of DITCH)for(let i=0;i<L.length-1;i++){const[a,b]=L[i],[c,e]=L[i+1];if(x<Math.min(a,c)-6||x>Math.max(a,c)+6||z<Math.min(b,e)-6||z>Math.max(b,e)+6)continue;const vx=c-a,vz=e-b,u=Math.max(0,Math.min(1,((x-a)*vx+(z-b)*vz)/(vx*vx+vz*vz)));d=Math.min(d,Math.hypot(x-a-vx*u,z-b-vz*u))}return d}
+const DSEG=new Float64Array(DITCH.flatMap(L=>L.slice(1).flatMap((q,i)=>[L[i][0],L[i][1],q[0],q[1]])));
+function ditchD(x,z){let d=99;  // wołane setki tysięcy razy – bez tworzenia obiektów, bo telefonom kończyła się pamięć
+  for(let i=0;i<DSEG.length;i+=4){const a=DSEG[i],b=DSEG[i+1],c=DSEG[i+2],e=DSEG[i+3];if(x<Math.min(a,c)-6||x>Math.max(a,c)+6||z<Math.min(b,e)-6||z>Math.max(b,e)+6)continue;const vx=c-a,vz=e-b,u=Math.max(0,Math.min(1,((x-a)*vx+(z-b)*vz)/(vx*vx+vz*vz))),dx=x-a-vx*u,dz=z-b-vz*u;d=Math.min(d,Math.sqrt(dx*dx+dz*dz))}return d}
 function groundY(x,z){const y=rawY(x,z);if(!OKO||x<245)return y;const d=ditchD(x,z);return y-ditchCut(d)}
 function ditchCut(d){if(d>2.5)return 0;const k=Math.min(1,(2.5-d)/2);return 1.15*k*k*(3-2*k)}
 // siatka terenu pod rowem leży niżej, bo skarpy mają własną, gładką siatkę
@@ -601,9 +603,10 @@ const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
 // słabsze urządzenia (telefony, mało pamięci): mniejsza rozdzielczość i mapa cieni, bez kęp trawy
 // lekki tryb 3D: włącza się sam, gdy telefon nie uniósł pełnego widoku (?lekko=1 wymusza, ?lekko=0 wyłącza)
 const LS={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}},QL=new URLSearchParams(location.search).get("lekko");
-if(QL==="0"){LS.set("cm-lekko",null);LS.set("cm-start",null)}
-{const s=+LS.get("cm-start");if(s&&Date.now()-s<6e5)LS.set("cm-lekko",String(Date.now()));LS.set("cm-start",null)}  // poprzednie uruchomienie widoku 3D zamknęło kartę
-const JUZ_LEKKO=Date.now()-(+LS.get("cm-lekko")||0)<6048e5,LITE=QL==="1"||JUZ_LEKKO;
+if(QL!==null){LS.set("cm-lekko",null);LS.set("cm-start",null);LS.set("cm-bez3d",null)}
+{const s=+LS.get("cm-start");if(s&&Date.now()-s<36e5)LS.set(Date.now()-(+LS.get("cm-lekko")||0)<6048e5?"cm-bez3d":"cm-lekko",String(Date.now()));LS.set("cm-start",null)}  // poprzednie uruchomienie widoku 3D zamknęło kartę
+const JUZ_LEKKO=Date.now()-(+LS.get("cm-lekko")||0)<6048e5,LITE=QL==="1"||JUZ_LEKKO||(QL!=="0"&&matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<800),BEZ3D=Date.now()-(+LS.get("cm-bez3d")||0)<864e5;
+if(!BEZ3D)LS.set("cm-start",String(Date.now()));
 const LOW=LITE||(navigator.deviceMemory||8)<=4||(navigator.hardwareConcurrency||8)<=4||(matchMedia("(pointer:coarse)").matches&&Math.min(screen.width,screen.height)<800),SHR=LOW?20:28;
 let selected=null,night=false,mode="intro",nav=null,beam=null;
 const player={x:150,z:50,yaw:Math.PI,pitch:-.05,vx:0,vz:0,bob:0};
@@ -1210,9 +1213,9 @@ function graveSurrounds(photo,paint){
       return[b,v,m]});
     for(const[b,v,m]of sides){if(n<8)break;let best="gravel",top=-1;for(const z in SURR){const p=(m>5?v[z]/m:all[z]/n)*.7+all[z]/n*.3;if(p>top){top=p;best=z}}paint(g,b[0],b[1],b[2],b[3],SURR[best],best)}}}
 function groundMasks(photo){
-  const k=4,W=Math.round(IMG.w*k),H=Math.round(IMG.h*k),mk=()=>{const c=document.createElement("canvas");c.width=W;c.height=H;return c};
+  const k=LOW?2:4,W=Math.round(IMG.w*k),H=Math.round(IMG.h*k),mk=()=>{const c=document.createElement("canvas");c.width=W;c.height=H;return c};
   const mask=mk(),x=mask.getContext("2d",{willReadFrequently:true});x.fillStyle="#0f0";x.fillRect(0,0,W,H);
-  if(SITE.length){x.save();x.filter="blur(4px)";x.beginPath();grow(SITE,-1).forEach((p,i)=>i?x.lineTo(p[0]*k,p[1]*k):x.moveTo(p[0]*k,p[1]*k));x.closePath();x.clip();
+  if(SITE.length){x.save();x.filter=`blur(${k}px)`;x.beginPath();grow(SITE,-1).forEach((p,i)=>i?x.lineTo(p[0]*k,p[1]*k):x.moveTo(p[0]*k,p[1]*k));x.closePath();x.clip();
     // bez zdjęcia z drona: trawnik z przetartym żwirem w kwaterach
     for(const S of SECT){x.fillStyle="#000";x.beginPath();S.hull.forEach((p,i)=>i?x.lineTo(p[0]*k,p[1]*k):x.moveTo(p[0]*k,p[1]*k));x.closePath();x.fill()}x.restore()}
   if(photo){const t=mk(),tx=t.getContext("2d",{willReadFrequently:true});tx.drawImage(photo,0,0,W,H);const s=tx.getImageData(0,0,W,H).data,o=x.getImageData(0,0,W,H),d=o.data;
@@ -1223,13 +1226,16 @@ function groundMasks(photo){
   const rect=(c,g,m,col)=>{c.save();c.translate(g.x*k,g.z*k);c.rotate(-g.yaw);c.fillStyle=col;c.fillRect(-(g.W/2+m)*k,-(g.L/2+m)*k,(g.W+2*m)*k,(g.L+2*m)*k);c.restore()};
   // dojścia przy grobach: z każdego boku osobno to, co widać na zdjęciu z drona (kostka = szare lub czerwone obramowanie grobu)
   if(photo)graveSurrounds(photo,(g,ax,az,bx,bz,col)=>{x.save();x.translate(g.x*k,g.z*k);x.rotate(-g.yaw);x.fillStyle=col;x.fillRect(ax*k,az*k,(bx-ax)*k,(bz-az)*k);x.restore()});
-  const ao=mk(),a=ao.getContext("2d");a.fillStyle="#fff";a.fillRect(0,0,W,H);a.filter="blur(1.6px)";for(const g of GR)rect(a,g,.06,g.frame||g.mound?"#aaa":"#6a6a6a");
-  GROUND_MASK={data:x.getImageData(0,0,W,H).data,w:W,h:H};tuftKey="";
+  const ao=mk(),a=ao.getContext("2d");a.fillStyle="#fff";a.fillRect(0,0,W,H);a.filter=`blur(${k*.4}px)`;for(const g of GR)rect(a,g,.06,g.frame||g.mound?"#aaa":"#6a6a6a");
+  if(!LOW)GROUND_MASK={data:x.getImageData(0,0,W,H).data,w:W,h:H};tuftKey="";
   return{mask,ao}}
 // kostka układana równo z rzędami grobów
 function rowDir(){let a=0,b=0;for(const g of GR){a+=Math.cos(g.yaw*4);b+=Math.sin(g.yaw*4)}const r=Math.atan2(b,a)/4;return new THREE.Vector2(Math.cos(r),Math.sin(r))}
 function buildGround(){
-  const T=groundTextures(),mk=c=>{const t=new THREE.CanvasTexture(c);t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t},m0=groundMasks(null);
+  const T=groundTextures(),mk=c=>{const t=new THREE.CanvasTexture(c);t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());return t};
+  if(LITE){const lm=new THREE.MeshStandardMaterial({roughness:.97,color:"#7f9a55"}),im=new Image();
+    im.onload=()=>{const c=document.createElement("canvas");c.width=c.height=1024;c.getContext("2d").drawImage(im,0,0,1024,1024);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;lm.map=t;lm.color.set("#a9a99c");lm.needsUpdate=true};im.src="orto.jpg";return{mat:lm,T}}
+  const m0=groundMasks(null);
   const U={tMask:{value:mk(m0.mask)},tAO:{value:mk(m0.ao)},tPave:{value:T.pave},tGrass:{value:T.grass},tSand:{value:T.sand},tGravel:{value:T.gravel},uRow:{value:rowDir()}};
   const mat=new THREE.MeshStandardMaterial({roughness:.97,metalness:0,envMapIntensity:.6});
   mat.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
@@ -1246,8 +1252,6 @@ function buildGround(){
         c=mix(c,sRGBToLinear(texture2D(tGrass,p*.34)).rgb,m.g);
         c*=(.86+n1*.3)*(.55+.45*texture2D(tAO,vG).r);diffuseColor.rgb*=c;}`)};
   for(const t of[T.pave,T.grass,T.sand,T.gravel])t.encoding=THREE.LinearEncoding;
-  if(LITE){const lm=new THREE.MeshStandardMaterial({roughness:.97,color:"#7f9a55"}),im=new Image();
-    im.onload=()=>{const c=document.createElement("canvas");c.width=c.height=1024;c.getContext("2d").drawImage(im,0,0,1024,1024);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;lm.map=t;lm.color.set("#ffffff");lm.needsUpdate=true};im.src="orto.jpg";return{mat:lm,T}}
   const photo=new Image();photo.onload=()=>{const m=groundMasks(photo);U.tMask.value.image=m.mask;U.tMask.value.needsUpdate=true};photo.src="orto.jpg";
   return{mat,T}}
 /* ---- drzewa: pień z konarami i korona z kęp liści; kępy trawy przy graczu ---- */
@@ -1341,7 +1345,7 @@ function buildOkolica(){
   for(const z of zs)for(const x of xs){pos.push(x,meshY(x,z),z);uv.push((x-ix)/iw,1-(z-iz)/ih)}
   for(let j=0;j<zs.length-1;j++)for(let i=0;i<nx-1;i++){const mx=(xs[i]+xs[i+1])/2,mz=(zs[j]+zs[j+1])/2;if(mx>0&&mx<IMG.w&&mz>0&&mz<IMG.h)continue;const a=j*nx+i;idx.push(a,a+nx,a+1,a+1,a+nx,a+nx+1)}
   const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));g.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
-  const map=new THREE.TextureLoader().load("okolica.jpg");map.encoding=THREE.sRGBEncoding;map.anisotropy=4;
+  const map=new THREE.TextureLoader().load(LOW?"okolica-m.jpg":"okolica.jpg");map.encoding=THREE.sRGBEncoding;map.anisotropy=4;
   const gm=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map,roughness:1,envMapIntensity:.6}));gm.receiveShadow=true;scene.add(gm);
   // skarpy rowu (trawa), woda i betonowe czoła przepustu pod ulicą
   {const gt=groundTextures().grass.clone();gt.needsUpdate=true;gt.encoding=THREE.sRGBEncoding;const gm=new THREE.MeshStandardMaterial({map:gt,roughness:1,side:THREE.DoubleSide,color:0xd8dcc8}),wm=Std({color:"#34474a",roughness:.07,metalness:.2,side:THREE.DoubleSide});
@@ -1437,13 +1441,15 @@ function glFail(why,background){
   if(!background&&!LITE){LS.set("cm-lekko",String(Date.now()));if(LS.get("cm-lekko")&&!busy){location.reload();return}}
   const d=document.createElement("div");d.className="ov nogl";d.innerHTML='<div><p></p><button type="button" class="btn">Włącz widok 3D ponownie</button><p class="noglk"></p></div>';
   d.querySelector("p").textContent=background?"Telefon wyłączył widok 3D, gdy strona była w tle.":"Widok 3D nie uruchomił się na tym urządzeniu. Wyszukiwarka i mapa grobów działają dalej.";
-  d.querySelector(".noglk").textContent="Kod: "+String(why).slice(0,120);d.querySelector("button").onclick=()=>location.reload();
+  d.querySelector(".noglk").textContent="Kod: "+String(why).slice(0,120);d.querySelector("button").onclick=()=>{LS.set("cm-bez3d",null);location.reload()};
   $("stage").appendChild(d);$("intro").classList.add("out");$("hud").hidden=false;if(!background)setView(true)}
 addEventListener("pagehide",()=>LS.set("cm-start",null));
+document.addEventListener("visibilitychange",()=>{if(document.hidden)LS.set("cm-start",null)});  // w tle telefon sam zamyka karty – to nie awaria
+setTimeout(()=>LS.set("cm-start",null),45e3);
 function startGL(){
   if(!window.THREE)throw 0;
   DUMMY=new THREE.Object3D();
-  LS.set("cm-start",String(Date.now()));
+  if(BEZ3D)throw Error("pamięć telefonu");
   for(const o of[{antialias:!LITE,powerPreference:LOW?"default":"high-performance"},{antialias:false},{antialias:false,precision:"mediump"}]){try{renderer=new THREE.WebGLRenderer({canvas:cv,...o});break}catch(e){glErr=e}}
   if(!renderer)throw glErr;
   cv.addEventListener("webglcontextlost",e=>{e.preventDefault();glFail("utrata grafiki",document.hidden)});
@@ -1483,12 +1489,12 @@ function startGL(){
   const tj=GR.filter(g=>g.thuja),thI=new THREE.InstancedMesh(new THREE.ConeGeometry(.38,2.2,8),Std({color:"#ffffff",roughness:.9}),Math.max(1,tj.length));thI.castShadow=true;
   tj.forEach((g,i)=>{const s=.8+rnd()*.5;place(DUMMY,g,(g.id%2?1:-1)*(g.W/2+.05),1.1*s,g.L/2-.2);DUMMY.scale.set(s,s,s);DUMMY.updateMatrix();thI.setMatrixAt(i,DUMMY.matrix);thI.setColorAt(i,col.setHSL(.3+rnd()*.05,.45,.16+rnd()*.06).convertSRGBToLinear())});
   if(tj.length)scene.add(thI);
-  buildFlowers();buildCandles();
+  if(!LITE)buildFlowers();buildCandles();
   for(let i=0;i<6;i++){const pl=new THREE.PointLight("#ffa043",0,5,2);scene.add(pl);candleLights.push(pl)}
   hl=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1,.02,1)),new THREE.LineBasicMaterial({color:"#ffcf6a",transparent:true,opacity:.9}));hl.visible=false;scene.add(hl);
   beam=new THREE.Mesh(new THREE.CylinderGeometry(.45,.45,70,16,1,true),new THREE.MeshBasicMaterial({color:"#ffcf6a",transparent:true,opacity:.4,depthWrite:false,side:THREE.DoubleSide}));beam.visible=false;scene.add(beam);
   const pg=new THREE.PlaneGeometry(1,1);
-  for(let i=0;i<48;i++){const c=document.createElement("canvas");c.width=512;c.height=512;const tx=new THREE.CanvasTexture(c);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=8;
+  for(let i=0;i<(LITE?10:LOW?20:48);i++){const c=document.createElement("canvas");c.width=512;c.height=1;const tx=new THREE.CanvasTexture(c);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=8;
     const m=new THREE.Mesh(pg,new THREE.MeshStandardMaterial({map:tx,transparent:true,roughness:.35,metalness:.55}));m.visible=false;scene.add(m);labels.push({m,c,tex:tx,id:-1})}
   markerGroup=new THREE.Group();scene.add(markerGroup);
   buildEntrances();GL.ready=true;applyNight();applyWeather();buildMarkers();setCandles();resize();requestAnimationFrame(loop);
@@ -2134,7 +2140,7 @@ function loop(t){
   if(precip){const p=precip.material.uniforms;p.uT.value=reduceMotion?0:(t*.001)%2400;p.uC.value.copy(camera.position);p.uH.value=renderer.domElement.height}
   if(mode==="walk")perfGuard(dt);
   try{renderer.render(scene,camera)}catch(e){glFail(e&&e.message||e);return}
-  if(++okN===(LITE?4:60)){LS.set("cm-start",null);const zly=(renderer.info.programs||[]).find(p=>p.diagnostics&&p.diagnostics.runnable===false);if(zly){glFail("shader "+zly.name);return}}
+  if(++okN===(LITE?4:60)){const zly=(renderer.info.programs||[]).find(p=>p.diagnostics&&p.diagnostics.runnable===false);if(zly){glFail("shader "+zly.name);return}}
   acc+=dt;acc2+=dt;
   if(acc>.15){acc=0;if(mode==="walk"){$("where").innerHTML=`<b>${esc(whereAt(player.x,player.z))}</b>`;drawMap()}if(nav!==null)navUpdate()}
   if(acc2>.3&&mode!=="intro"){acc2=0;updateLabels()}
@@ -2242,7 +2248,7 @@ sndUI();onPointsChange();onMemoryChange();initMemory();
 /* ---- instalacja jako aplikacja (Android: okno systemowe, iPhone: instrukcja) i praca bez zasięgu ---- */
 const introP=document.querySelector("#intro p"),introText=introP.textContent;
 introP.textContent="Wczytuję plan cmentarza i listę pochowanych…";$("gates").hidden=true;
-const okoP=fetch("okolica.json").then(r=>r.ok?r.json():null).then(j=>{OKO=j}).catch(()=>{});
+const okoP=(LITE||BEZ3D?Promise.reject():fetch("okolica.json")).then(r=>r.ok?r.json():null).then(j=>{OKO=j}).catch(()=>{});
 okoP.then(()=>Promise.all([window.__GROBY__?Promise.resolve(window.__GROBY__):fetch("groby.json").then(r=>{if(!r.ok)throw 0;return r.json()}),fetch("rodzaje.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("poprawki_kierunku.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("cechy.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("cechy3.json").then(r=>r.ok?r.json():{}).catch(()=>({})),fetch("poprawki_danych.json").then(r=>r.ok?r.json():{}).catch(()=>({})),dopisani()]))
 .then(([raw,kinds,fixes,feats,extra,fixd,nowi])=>{EXTRA=extra||{};raw.kinds=kinds;for(const r of raw.g)if(nowi[r[0]])r[7]=(r[7]||[]).concat(nowi[r[0]]);FEAT=feats||{};FIXDATA=(fixd&&fixd.osoby)||{};FIXYAW=(fixes&&fixes.yaw)||{};
   loadData(raw);indexGraves();graveReady();favRender();
